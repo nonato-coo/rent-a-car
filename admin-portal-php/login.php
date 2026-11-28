@@ -25,15 +25,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
 
         if ($respuesta['ok'] && is_array($respuesta['data'])) {
-            $datos   = $respuesta['data'];
-            $token   = $datos['access_token'] ?? ($datos['token'] ?? null);
-            $usuario = $datos['usuario'] ?? ['email' => $email];
+            $usuario = $respuesta['data'];
 
-            Auth::iniciarSesion($usuario, $token);
-            header('Location: /index.php');
-            exit;
+            if (
+                isset($usuario['id'], $usuario['email'], $usuario['rol']) &&
+                $usuario['rol'] === 'admin'
+            ) {
+                // Guardar los datos del administrador en la sesión.
+                Auth::iniciarSesion($usuario);
+
+                header('Location: /index.php');
+                exit;
+            }
+
+            $error = 'No tienes permisos para acceder al portal administrativo.';
         } else {
-            $error = extraerErrorApi($respuesta['data'], 'Credenciales incorrectas o error de conexión (' . $respuesta['status'] . ').');
+            $error = extraerErrorApi(
+                $respuesta['data'],
+                'Credenciales incorrectas o error de conexión (' . $respuesta['status'] . ').'
+            );
         }
     }
 }
