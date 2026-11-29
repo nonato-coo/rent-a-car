@@ -24,24 +24,38 @@ class ServicioInventario:
         self.alquiler_repo = AlquilerRepository()
         self.compra_repo = CompraRepository()
 
-    def calcular_disponibles(self, vehiculo_id: int) -> int:
-        """Calcula las unidades disponibles de un vehículo.
-
-        Resta las unidades comprometidas en alquileres activos o reservados
-        del inventario total registrado.
-
+    def calcular_disponibles(self, vehiculo_id: int, fecha_inicio: str = None,
+                             fecha_fin: str = None,
+                             excluir_alquiler_id: int = None) -> int:
+        """Calcula las unidades disponibles de un vehículo para un período.
+    
+        Si se proporcionan fechas, solamente considera los alquileres que
+        coinciden con ese período. Sin fechas, considera todos los alquileres
+        reservados o activos.
+    
         Args:
-            vehiculo_id (int): Identificador del vehículo que se desea consultar.
-
+            vehiculo_id (int): Identificador del vehículo.
+            fecha_inicio (str): Inicio del período solicitado.
+            fecha_fin (str): Fin del período solicitado.
+            excluir_alquiler_id (int): Alquiler que debe ignorarse.
+    
         Returns:
-            int: Unidades disponibles. Retorna 0 si el vehículo no existe
-                o si el resultado es negativo.
+            int: Unidades disponibles.
         """
-
+    
         vehiculo = self.vehiculo_repo.obtener_por_id(vehiculo_id)
         if not vehiculo:
             return 0
-        ocupados = self.alquiler_repo.contar_alquileres_activos_vehiculo(vehiculo_id)
+    
+        if fecha_inicio is not None and fecha_fin is not None:
+            ocupados = self.alquiler_repo.contar_alquileres_solapados(
+                vehiculo_id, fecha_inicio, fecha_fin, excluir_alquiler_id
+            )
+        else:
+            ocupados = self.alquiler_repo.contar_alquileres_activos_vehiculo(
+                vehiculo_id
+            )
+    
         return max(vehiculo.stock_total - ocupados, 0)
 
     def _ajustar_stock(self, vehiculo_id: int, delta: int) -> int:

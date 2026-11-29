@@ -143,3 +143,42 @@ class AlquilerRepository:
 
         conexion.close()
         return resultado["total"] if resultado else 0
+
+    def contar_alquileres_solapados(self, vehiculo_id: int, fecha_inicio: str,
+                                    fecha_fin: str, excluir_alquiler_id: int = None) -> int:
+        """Cuenta los alquileres reservados o activos que coinciden con un período.
+
+        Considera que dos alquileres se solapan cuando sus períodos se cruzan.
+        Los alquileres devueltos o cancelados no afectan la disponibilidad.
+
+        Args:
+            vehiculo_id (int): Identificador del vehículo.
+            fecha_inicio (str): Inicio del período solicitado (YYYY-MM-DD).
+            fecha_fin (str): Fin del período solicitado (YYYY-MM-DD).
+            excluir_alquiler_id (int): Alquiler que debe ignorarse, si corresponde.
+
+        Returns:
+            int: Cantidad de alquileres que se cruzan con el período solicitado.
+        """
+
+        conexion = obtener_conexion()
+
+        consulta = """
+            SELECT COUNT(*) AS total
+            FROM alquileres
+            WHERE vehiculo_id = ?
+              AND estado IN ('reservado', 'activo')
+              AND fecha_inicio < ?
+              AND fecha_fin > ?
+        """
+
+        parametros = [vehiculo_id, fecha_fin, fecha_inicio]
+
+        if excluir_alquiler_id is not None:
+            consulta += " AND id != ?"
+            parametros.append(excluir_alquiler_id)
+
+        resultado = conexion.execute(consulta, parametros).fetchone()
+
+        conexion.close()
+        return resultado["total"] if resultado else 0

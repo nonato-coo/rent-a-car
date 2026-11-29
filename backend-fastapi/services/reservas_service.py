@@ -86,9 +86,15 @@ class ServicioReservas:
         if not vehiculo:
             raise NoEncontradoError("Vehículo no encontrado.")
 
-        disponibles = self.inventario_service.calcular_disponibles(vehiculo_id)
+        disponibles = self.inventario_service.calcular_disponibles(
+            vehiculo_id, fecha_inicio, fecha_fin
+        )
+
         if not vehiculo.puede_alquilarse(disponibles):
-            raise ValueError("El vehículo no está habilitado o no tiene unidades disponibles.")
+            raise ValueError(
+                "El vehículo no está habilitado o no tiene unidades disponibles "
+                "para las fechas seleccionadas."
+            )
 
         alquiler = Alquiler(cliente_id=cliente_id, vehiculo_id=vehiculo_id,
                             fecha_inicio=fecha_inicio, fecha_fin=fecha_fin, estado="reservado")
@@ -169,9 +175,19 @@ class ServicioReservas:
         if estado and estado != actual.estado and estado not in self.TRANSICIONES.get(actual.estado, []):
             raise ValueError(f"No se puede cambiar un alquiler de '{actual.estado}' a '{estado}'.")
 
-        if vehiculo_id != actual.vehiculo_id and actual.estado in ("reservado", "activo"):
-            if not vehiculo.puede_alquilarse(self.inventario_service.calcular_disponibles(vehiculo_id)):
-                raise ValueError("El nuevo vehículo no está habilitado o no tiene unidades disponibles.")
+        if actual.estado in ("reservado", "activo"):
+            disponibles = self.inventario_service.calcular_disponibles(
+                vehiculo_id,
+                fecha_inicio,
+                fecha_fin,
+                excluir_alquiler_id=alquiler_id
+            )
+
+            if not vehiculo.puede_alquilarse(disponibles):
+                raise ValueError(
+                    "El vehículo no está habilitado o no tiene unidades "
+                    "disponibles para las fechas seleccionadas."
+                )
 
         editado = Alquiler(cliente_id=cliente_id, vehiculo_id=vehiculo_id, fecha_inicio=fecha_inicio,
                            fecha_fin=fecha_fin, estado=actual.estado, id_alquiler=alquiler_id)
