@@ -175,6 +175,33 @@ class ServicioReservas:
         vehiculo_id = vehiculo_id if vehiculo_id is not None else actual.vehiculo_id
         fecha_inicio = fecha_inicio or actual.fecha_inicio
         fecha_fin = fecha_fin or actual.fecha_fin
+
+        # Verificar si se intenta modificar información que afecta
+        # a la factura o al pago de una reserva existente.
+        datos_facturacion_cambiaron = (
+            cliente_id != actual.cliente_id
+            or vehiculo_id != actual.vehiculo_id
+            or fecha_inicio != actual.fecha_inicio
+            or fecha_fin != actual.fecha_fin
+        )
+
+        if datos_facturacion_cambiaron:
+            tiene_factura = any(
+                factura.alquiler_id == alquiler_id
+                for factura in self.factura_repo.listar_todos()
+            )
+
+            tiene_pago = bool(
+                self.pago_repo.listar_por_alquiler(alquiler_id)
+            )
+
+            if tiene_factura or tiene_pago:
+                raise ValueError(
+                    "No se pueden modificar el cliente, el vehículo "
+                    "o las fechas de un alquiler que ya tiene una "
+                    "factura o un pago registrado."
+                )
+
         self.validar_fechas(fecha_inicio, fecha_fin)
 
         if not self.cliente_repo.obtener_por_id(cliente_id):
