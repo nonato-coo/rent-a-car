@@ -175,7 +175,9 @@ class ServicioReservas:
         if estado and estado != actual.estado and estado not in self.TRANSICIONES.get(actual.estado, []):
             raise ValueError(f"No se puede cambiar un alquiler de '{actual.estado}' a '{estado}'.")
 
-        if actual.estado in ("reservado", "activo"):
+        estado_final = estado if estado is not None else actual.estado
+
+        if estado_final in ("reservado", "activo"):
             disponibles = self.inventario_service.calcular_disponibles(
                 vehiculo_id,
                 fecha_inicio,
