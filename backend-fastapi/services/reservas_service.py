@@ -165,56 +165,43 @@ class ServicioReservas:
 
     def actualizar_alquiler(self, alquiler_id: int, cliente_id: int = None, vehiculo_id: int = None,
                             fecha_inicio: str = None, fecha_fin: str = None, estado: str = None) -> dict:
-        """Actualiza los campos recibidos de un alquiler validando datos y transición de estado."""
+        """Actualiza un alquiler y sincroniza su factura y pago asociados."""
 
+        # 1. Obtener el alquiler actual.
         actual = self.alquiler_repo.obtener_por_id(alquiler_id)
+
         if not actual:
             raise NoEncontradoError("Alquiler no encontrado.")
 
+        # 2. Conservar los valores actuales de los campos no enviados.
         cliente_id = cliente_id if cliente_id is not None else actual.cliente_id
         vehiculo_id = vehiculo_id if vehiculo_id is not None else actual.vehiculo_id
-        fecha_inicio = fecha_inicio or actual.fecha_inicio
-        fecha_fin = fecha_fin or actual.fecha_fin
+        fecha_inicio = fecha_inicio if fecha_inicio is not None else actual.fecha_inicio
+        fecha_fin = fecha_fin if fecha_fin is not None else actual.fecha_fin
 
-        # Verificar si se intenta modificar información que afecta
-        # a la factura o al pago de una reserva existente.
-        datos_facturacion_cambiaron = (
-            cliente_id != actual.cliente_id
-            or vehiculo_id != actual.vehiculo_id
-            or fecha_inicio != actual.fecha_inicio
-            or fecha_fin != actual.fecha_fin
-        )
-
-        if datos_facturacion_cambiaron:
-            tiene_factura = any(
-                factura.alquiler_id == alquiler_id
-                for factura in self.factura_repo.listar_todos()
-            )
-
-            tiene_pago = bool(
-                self.pago_repo.listar_por_alquiler(alquiler_id)
-            )
-
-            if tiene_factura or tiene_pago:
-                raise ValueError(
-                    "No se pueden modificar el cliente, el vehículo "
-                    "o las fechas de un alquiler que ya tiene una "
-                    "factura o un pago registrado."
-                )
-
+        # 3. Validar fechas.
         self.validar_fechas(fecha_inicio, fecha_fin)
 
+        # 4. Comprobar que el cliente y el vehículo existan.
         if not self.cliente_repo.obtener_por_id(cliente_id):
             raise NoEncontradoError("Cliente no encontrado.")
+
         vehiculo = self.vehiculo_repo.obtener_por_id(vehiculo_id)
+
         if not vehiculo:
             raise NoEncontradoError("Vehículo no encontrado.")
 
-        if estado and estado != actual.estado and estado not in self.TRANSICIONES.get(actual.estado, []):
-            raise ValueError(f"No se puede cambiar un alquiler de '{actual.estado}' a '{estado}'.")
+        # 5. Validar la transición de estado.
+        if estado is not None and estado != actual.estado:
+            if estado not in self.TRANSICIONES.get(actual.estado, []):
+                raise ValueError(
+                    f"No se puede cambiar un alquiler de '{actual.estado}' a '{estado}'."
+                )
 
         estado_final = estado if estado is not None else actual.estado
 
+        # 6. Comprobar disponibilidad para el nuevo período.
+        # Se excluye el alquiler actual para no contarlo como una reserva ajena.
         if estado_final in ("reservado", "activo"):
             disponibles = self.inventario_service.calcular_disponibles(
                 vehiculo_id,
@@ -229,11 +216,86 @@ class ServicioReservas:
                     "disponibles para las fechas seleccionadas."
                 )
 
-        editado = Alquiler(cliente_id=cliente_id, vehiculo_id=vehiculo_id, fecha_inicio=fecha_inicio,
-                           fecha_fin=fecha_fin, estado=actual.estado, id_alquiler=alquiler_id)
-        if estado:
+        # 7. Construir el alquiler actualizado.
+        editado = Alquiler(
+            cliente_id=cliente_id,
+            vehiculo_id=vehiculo_id,
+            fecha_inicio=fecha_inicio,
+            fecha_fin=fecha_fin,
+            estado=actual.estado,
+            id_alquiler=alquiler_id
+        )
+
+        if estado is not None:
             editado.cambiar_estado(estado)
+
+        # 8. Determinar si cambiaron datos que afectan la facturación.
+        cambios_facturacion = (
+            cliente_id != actual.cliente_id
+            or vehiculo_id != actual.vehiculo_id
+            or fecha_inicio != actual.fecha_inicio
+            or fecha_fin != actual.fecha_fin
+        )
+
+        # 9. Actualizar la factura y el pago si cambió algún dato de facturación.
+        if cambios_facturacion:
+
+            # Buscar la factura asociada al alquiler.
+            facturas = [
+                factura
+                for factura in self.factura_repo.listar_todos()
+                if factura.alquiler_id == alquiler_id
+            ]
+
+            if facturas:
+                factura_actual = facturas[0]
+
+                # Recalcular la duración y construir el nuevo detalle.
+                dias = editado.calcular_dias()
+
+                descripcion = (
+                    f"Alquiler {vehiculo.marca} {vehiculo.modelo} ({dias} días)"
+                )
+
+                detalle = DetalleFactura(
+                    descripcion=descripcion,
+                    cantidad=dias,
+                    precio_unitario=vehiculo.precio_por_dia
+                )
+
+                # Construir la factura conservando su identificador y fecha.
+                factura_actualizada = Factura(
+                    alquiler_id=alquiler_id,
+                    cliente_id=cliente_id,
+                    fecha=factura_actual.fecha,
+                    detalles=[detalle],
+                    impuesto_tasa=factura_actual.impuesto_tasa,
+                    id_factura=factura_actual.id
+                )
+
+                # Guardar la nueva factura.
+                self.factura_repo.actualizar(factura_actualizada)
+
+                # Buscar el pago asociado al alquiler.
+                pagos = self.pago_repo.listar_por_alquiler(alquiler_id)
+
+                if pagos:
+                    # El sistema genera un único pago por reserva.
+                    pago_actual = pagos[0]
+
+                    pago_actualizado = Pago(
+                        alquiler_id=alquiler_id,
+                        monto=factura_actualizada.total,
+                        fecha=pago_actual.fecha,
+                        metodo=pago_actual.metodo,
+                        pago_id=pago_actual.id
+                    )
+
+                    self.pago_repo.actualizar(pago_actualizado)
+
+        # 10. Guardar los cambios del alquiler.
         self.alquiler_repo.actualizar(editado)
+
         return editado.to_dict()
 
     def eliminar_alquiler(self, alquiler_id: int) -> None:
