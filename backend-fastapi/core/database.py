@@ -5,10 +5,14 @@ import sqlite3
 DB_NOMBRE = "rentacar.db"
 
 def obtener_conexion():
-    """Retorna una conexión a la base de datos de SQLlite."""
+    """Retorna una conexión a la base de datos de SQLite con claves foráneas activadas."""
 
     conexion = sqlite3.connect(DB_NOMBRE)
+
+    conexion.execute("PRAGMA foreign_keys = ON")
+
     conexion.row_factory = sqlite3.Row
+
     return conexion
 
 def inicializar_base_de_datos():
