@@ -39,23 +39,34 @@ class ServicioReservas:
         self.pago_repo = PagoRepository()
         self.inventario_service = ServicioInventario()
 
+
     def validar_fechas(self, fecha_inicio: str, fecha_fin: str) -> None:
         """Verifica que las fechas tengan formato YYYY-MM-DD y un rango válido.
-
+    
+        Se utiliza un intervalo semiabierto [inicio, fin):
+        la fecha inicial se incluye y la fecha final se excluye.
+    
         Raises:
-            ValueError: Si el formato es incorrecto o la fecha de fin
-                es anterior a la de inicio.
+            ValueError: Si el formato es incorrecto o la fecha final
+                es igual o anterior a la fecha inicial.
         """
 
         formato = "%Y-%m-%d"
+
         try:
             inicio = datetime.strptime(fecha_inicio, formato)
             fin = datetime.strptime(fecha_fin, formato)
-        except ValueError as e:
-            raise ValueError("Las fechas deben tener el formato YYYY-MM-DD.") from e
 
-        if fin < inicio:
-            raise ValueError("La fecha de fin no puede ser anterior a la fecha de inicio.")
+        except ValueError as e:
+            raise ValueError(
+                "Las fechas deben tener el formato YYYY-MM-DD."
+            ) from e
+
+        if fin <= inicio:
+            raise ValueError(
+                "La fecha de fin debe ser posterior a la fecha de inicio."
+            )
+
 
     def crear_reserva_completa(self, cliente_id: int, vehiculo_id: int, fecha_inicio: str,
                                fecha_fin: str, metodo_pago: str = "Tarjeta Simulada") -> dict:

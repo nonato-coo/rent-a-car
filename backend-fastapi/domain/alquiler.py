@@ -32,19 +32,36 @@ class Alquiler(Entidad):
     def calcular_dias(self) -> int:
         """Calcula la duración del alquiler en días.
 
-        Convierte las fechas de inicio y fin al formato de fecha correspondiente
-        y obtiene la diferencia entre ambas. Si la duración es menor a un día,
-        establece un mínimo de un día. Si las fechas tienen un formato inválido,
-        retorna un día por defecto.
+        Utiliza intervalos semiabiertos [inicio, fin), incluyendo
+        la fecha inicial y excluyendo la fecha final.
+
+        Returns:
+            int: Cantidad de días del alquiler.
+
+        Raises:
+            ValueError: Si las fechas tienen un formato inválido
+                o la fecha final no es posterior a la inicial.
         """
+
         formato = "%Y-%m-%d"
+
         try:
             f1 = datetime.strptime(self.fecha_inicio, formato)
             f2 = datetime.strptime(self.fecha_fin, formato)
-            dias = (f2 - f1).days
-            return max(dias, 1)  # Al menos se cobra 1 día
-        except ValueError:
-            return 1
+
+        except ValueError as e:
+            raise ValueError(
+                "Las fechas del alquiler deben tener el formato YYYY-MM-DD."
+            ) from e
+
+        dias = (f2 - f1).days
+
+        if dias <= 0:
+            raise ValueError(
+                "La fecha de fin debe ser posterior a la fecha de inicio."
+            )
+
+        return dias
 
     def cambiar_estado(self, nuevo_estado: str) -> None:
         """Actualiza el estado del alquiler si pertenece a los estados permitidos.
