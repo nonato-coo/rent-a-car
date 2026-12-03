@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rent A Car - Factura de Alquiler</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="estilos.css" />
+  </head>
+  <body class="bg-light">
+    <nav class="navbar navbar-dark bg-dark shadow-sm d-print-none">
+      <div class="container">
+        <a class="navbar-brand fw-bold" href="index.html">Rent A Car</a>
+        <div class="d-flex gap-2">
+          <a href="historial.html" class="btn btn-outline-light btn-sm"
+            >Mis Alquileres</a
+          >
+          <a href="index.html" class="btn btn-primary btn-sm">Nuevo Alquiler</a>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container my-5">
+      <div class="row justify-content-center">
+        <div class="col-lg-8">
+          <div id="alerta-factura"></div>
+
+          <div class="card shadow-sm" id="tarjeta-factura">
+            <div class="card-body p-4 p-md-5">
+              <!-- Encabezado de Factura -->
+              <div
+                class="d-flex justify-content-between align-items-start border-bottom pb-4 mb-4"
+              >
+                <div>
+                  <h2 class="fw-bold text-primary mb-1">RENT A CAR</h2>
+                  <p class="text-muted small mb-0">
+                    Comprobante Oficial de Alquiler
+                  </p>
+                </div>
+                <div class="text-end">
+                  <span class="badge bg-success mb-2">PAGADO / CONFIRMADO</span>
+                  <h5 class="mb-1">
+                    Factura N.º <span id="fac-numero" class="fw-bold">---</span>
+                  </h5>
+                  <p class="text-muted small mb-0">
+                    Fecha: <span id="fac-fecha">---</span>
+                  </p>
+                </div>
+              </div>
+
+              <!-- Datos del Cliente -->
+              <div class="row mb-4">
+                <div class="col-sm-6">
+                  <h6 class="text-uppercase text-muted small fw-bold">
+                    Facturado a:
+                  </h6>
+                  <p class="fw-semibold mb-0" id="fac-cliente">---</p>
+                  <p class="text-muted small mb-0">
+                    ID Cliente: <span id="fac-cliente-id">---</span>
+                  </p>
+                </div>
+                <div class="col-sm-6 text-sm-end">
+                  <h6 class="text-uppercase text-muted small fw-bold">
+                    Referencia:
+                  </h6>
+                  <p class="mb-0 small">
+                    Alquiler N.º <strong id="fac-alquiler-id">---</strong>
+                  </p>
+                </div>
+              </div>
+
+              <!-- Tabla de Detalles -->
+              <div class="table-responsive mb-4">
+                <table class="table table-bordered align-middle">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Descripción</th>
+                      <th class="text-center" style="width: 100px">
+                        Días / Cant.
+                      </th>
+                      <th class="text-end" style="width: 140px">
+                        Precio Unit.
+                      </th>
+                      <th class="text-end" style="width: 140px">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fac-detalles">
+                    <!-- Renderizado con .map() desde funcional.js -->
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Totales -->
+              <div class="row justify-content-end">
+                <div class="col-md-5">
+                  <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Subtotal:</span>
+                    <span id="fac-subtotal" class="fw-semibold">$0.00</span>
+                  </div>
+                  <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Impuesto (13%):</span>
+                    <span id="fac-impuesto" class="fw-semibold">$0.00</span>
+                  </div>
+                  <div class="d-flex justify-content-between border-top pt-2">
+                    <span class="fs-5 fw-bold">Total:</span>
+                    <span id="fac-total" class="fs-5 fw-bold text-primary"
+                      >$0.00</span
+                    >
+                  </div>
+                </div>
+              </div>
+
+              <!-- Acciones -->
+              <div
+                class="d-flex justify-content-between mt-5 pt-3 border-top d-print-none"
+              >
+                <a href="index.html" class="btn btn-outline-secondary"
+                  >Volver al Catálogo</a
+                >
+                <button type="button" id="btn-imprimir" class="btn btn-primary">
+                  Imprimir / Guardar PDF
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script type="module" src="js/paginas/factura.js"></script>
+  </body>
+</html>

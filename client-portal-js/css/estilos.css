@@ -1,0 +1,34 @@
+/* estilos.css */
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Efecto suave al pasar el cursor sobre las tarjetas del catálogo */
+#contenedor-vehiculos .card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+#contenedor-vehiculos .card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.1) !important;
+}
+
+/* Estilos optimizados para imprimir o guardar factura como PDF */
+@media print {
+  body {
+    background-color: #ffffff !important;
+  }
+
+  #tarjeta-factura {
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .container {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}
