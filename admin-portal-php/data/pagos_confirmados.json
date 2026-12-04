@@ -1,0 +1,23 @@
+[
+    {
+        "id": 64023,
+        "alquiler_id": 4,
+        "monto": 56.5,
+        "metodo": "Tarjeta",
+        "fecha": "2026-12-04"
+    },
+    {
+        "id": 64031,
+        "alquiler_id": 3,
+        "monto": 89.27,
+        "metodo": "Tarjeta",
+        "fecha": "2026-12-04"
+    },
+    {
+        "id": 64318,
+        "alquiler_id": 2,
+        "monto": 500,
+        "metodo": "Tarjeta",
+        "fecha": "2026-12-04"
+    }
+]
