@@ -1,0 +1,14 @@
+[
+    {
+        "id": 1,
+        "vehiculo_id": 2,
+        "alcance": "placa",
+        "placa": "HAA-1002",
+        "placas": [
+            "HAA-1002"
+        ],
+        "fecha": "2026-12-05",
+        "detalle": "revision frenos",
+        "costo": 70
+    }
+]

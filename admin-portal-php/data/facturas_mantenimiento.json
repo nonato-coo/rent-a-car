@@ -1,0 +1,14 @@
+[
+    {
+        "id": 1,
+        "numero": "FAC-M-0001",
+        "mantenimiento_id": 1,
+        "vehiculo_id": 2,
+        "fecha": "2026-12-05",
+        "detalle": "Mantenimiento #1 (Honda Civic · Placa HAA-1002): revision frenos",
+        "subtotal": 70,
+        "impuesto": 0,
+        "total": 70,
+        "estado": "pagada"
+    }
+]
