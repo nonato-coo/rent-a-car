@@ -6,19 +6,36 @@ require_once __DIR__ . '/../../src/Helpers.php';
 
 Auth::requerirLogin();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $id = (int)($_POST['id'] ?? 0);
-    if ($id > 0) {
-        $servicio = new Recursos('/vehiculos');
-        $res = $servicio->eliminar($id);
-        if ($res['ok']) {
-            header('Location: /cruds/vehiculos/listar.php?msg=' . urlencode('Vehículo eliminado correctamente.'));
-            exit;
-        }
-        $err = extraerErrorApi($res['data'], 'No se pudo eliminar el vehículo (' . $res['status'] . ').');
-        header('Location: /cruds/vehiculos/listar.php?err=' . urlencode($err));
-        exit;
-    }
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: /cruds/vehiculos/listar.php?err=' .
+        urlencode('Método no permitido.'));
+    exit;
 }
-header('Location: /cruds/vehiculos/listar.php');
+
+$id = (int) ($_POST['id'] ?? 0);
+
+if ($id <= 0) {
+    header('Location: /cruds/vehiculos/listar.php?err=' .
+        urlencode('ID de vehículo no válido.'));
+    exit;
+}
+
+$servicio = new Recursos('/vehiculos');
+
+$res = $servicio->actualizar($id, [
+    'habilitado' => 0,
+]);
+
+if ($res['ok']) {
+    header('Location: /cruds/vehiculos/listar.php?msg=' .
+        urlencode("El lote #{$id} fue deshabilitado correctamente."));
+    exit;
+}
+
+$error = extraerErrorApi(
+    $res['data'],
+    'No se pudo deshabilitar el lote (' . $res['status'] . ').'
+);
+
+header('Location: /cruds/vehiculos/listar.php?err=' . urlencode($error));
 exit;

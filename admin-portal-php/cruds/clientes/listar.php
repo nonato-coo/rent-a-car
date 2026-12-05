@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 require_once __DIR__ . '/../../config.php';
 require_once __DIR__ . '/../../src/Auth.php';
 require_once __DIR__ . '/../../src/Recursos.php';
@@ -6,105 +8,129 @@ require_once __DIR__ . '/../../src/Helpers.php';
 
 Auth::requerirLogin();
 
-$servicio = new Recursos('/clientes');
-$clientes = $servicio->listar();
+$extraerLista = static function ($raw): array {
+    if (is_array($raw) && isset($raw['clientes']) && is_array($raw['clientes'])) {
+        return $raw['clientes'];
+    }
+    if (is_array($raw) && isset($raw['data']) && is_array($raw['data'])) {
+        return $raw['data'];
+    }
+    return is_array($raw) ? $raw : [];
+};
 
-// Filtro por búsqueda de texto con programación funcional (array_filter)
-$busqueda = trim($_GET['q'] ?? '');
+$servicioClientes = new Recursos('/clientes');
+$error = $_GET['err'] ?? '';
+$mensaje = $_GET['msg'] ?? '';
+
+try {
+    $clientesRaw = $extraerLista($servicioClientes->listar());
+} catch (Throwable $e) {
+    $clientesRaw = [];
+    $error = $e->getMessage();
+}
+
+$clientes = $servicioClientes->transformar($clientesRaw, function (array $c): array {
+    $nombre = trim((string) ($c['nombre'] ?? $c['nombre_completo'] ?? ''));
+    return $c + [
+        '_nombre'    => $nombre !== '' ? $nombre : 'Sin nombre',
+        '_correo'    => trim((string) ($c['correo'] ?? $c['email'] ?? '')),
+        '_telefono'  => trim((string) ($c['telefono'] ?? '')),
+        '_direccion' => trim((string) ($c['direccion'] ?? '')),
+    ];
+});
+
+$busqueda = trim((string) ($_GET['q'] ?? ''));
 if ($busqueda !== '') {
     $needle = mb_strtolower($busqueda);
-    $clientes = $servicio->filtrar(
+    $clientes = $servicioClientes->filtrar(
         $clientes,
         fn(array $c): bool =>
-            str_contains(mb_strtolower((string) ($c['nombre'] ?? '')), $needle) ||
-            str_contains(mb_strtolower((string) ($c['email'] ?? '')), $needle) ||
-            str_contains(mb_strtolower((string) ($c['telefono'] ?? '')), $needle)
+            str_contains(mb_strtolower((string) $c['_nombre']), $needle) ||
+            str_contains(mb_strtolower((string) $c['_correo']), $needle) ||
+            str_contains(mb_strtolower((string) $c['_telefono']), $needle) ||
+            str_contains(mb_strtolower((string) $c['_direccion']), $needle)
     );
 }
 
-$mensaje = $_GET['msg'] ?? '';
-$error   = $_GET['err'] ?? '';
+$tituloPagina = 'Clientes — Rent a Car';
+require_once __DIR__ . '/../../vistas/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Clientes — Rent a Car</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1e293b; }
-        nav { background: #1e293b; color: #fff; padding: 1rem 2rem; display: flex; justify-content: space-between; flex-wrap: wrap; }
-        nav a { color: #e2e8f0; text-decoration: none; margin-right: 1rem; font-weight: bold; }
-        .container { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
-        .card { background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem; }
-        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-        th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #e2e8f0; }
-        th { background: #f8fafc; }
-        .btn { padding: 0.5rem 1rem; background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-size: 0.9rem; display: inline-block; }
-        .btn-sec { background: #64748b; }
-        .alert-ok { background: #dcfce7; color: #166534; padding: 0.8rem; border-radius: 4px; margin-bottom: 1rem; }
-        .alert-err { background: #fee2e2; color: #b91c1c; padding: 0.8rem; border-radius: 4px; margin-bottom: 1rem; }
-    </style>
-</head>
-<body>
-    <nav>
-        <div>
-            <a href="/index.php">Inicio</a>
-            <a href="/cruds/usuarios/listar.php">Usuarios</a>
-            <a href="/cruds/clientes/listar.php">Clientes</a>
-            <a href="/cruds/vehiculos/listar.php">Vehículos</a>
-            <a href="/cruds/alquileres/listar.php">Alquileres</a>
-            <a href="/cruds/compras/listar.php">Compras</a>
-            <a href="/cruds/pagos/listar.php">Pagos</a>
-            <a href="/cruds/facturas/listar.php">Facturas</a>
-        </div>
-        <div><a href="/logout.php" style="color:#fca5a5;">Cerrar sesión</a></div>
-    </nav>
 
-    <div class="container">
-        <?php if ($mensaje !== ''): ?><div class="alert-ok"><?= e($mensaje) ?></div><?php endif; ?>
-        <?php if ($error !== ''): ?><div class="alert-err"><?= e($error) ?></div><?php endif; ?>
+<div class="container">
+    <?php if ($mensaje !== ''): ?>
+        <div class="alert-ok"><?= e($mensaje) ?></div>
+    <?php endif; ?>
+    <?php if ($error !== ''): ?>
+        <div class="alert-err"><?= e($error) ?></div>
+    <?php endif; ?>
 
-        <div class="card">
-            <div class="header-row">
-                <div>
-                    <h2 style="margin:0;">Gestión de Clientes</h2>
-                    <small style="color:#64748b;">Total clientes: <?= count($clientes) ?></small>
-                </div>
-                <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-                    <form method="GET" action="/cruds/clientes/listar.php" style="display:flex; gap:0.4rem; margin:0;">
-                        <input type="text" name="q" placeholder="Buscar nombre, correo o teléfono..." value="<?= e($busqueda) ?>" style="padding:0.45rem; border:1px solid #cbd5e1; border-radius:4px;">
-                        <button type="submit" class="btn btn-sec">Buscar</button>
-                    </form>
-                    <a href="/cruds/clientes/crear.php" class="btn">+ Nuevo Cliente</a>
-                </div>
+    <div class="card">
+        <div class="header-row" style="margin-bottom:1rem; gap:0.75rem; flex-wrap:wrap;">
+            <div>
+                <h2 style="margin:0;">Gestión de Clientes</h2>
+                <small style="color:#64748b;">Total clientes: <strong><?= count($clientes) ?></strong></small>
             </div>
 
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Nombre</th>
-                        <th>Correo</th>
-                        <th>Teléfono</th>
-                        <th>Dirección</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($clientes)): ?>
-                        <tr><td colspan="5">No hay clientes registrados.</td></tr>
-                    <?php else: foreach ($clientes as $c): ?>
-                        <tr>
-                            <td><?= e($c['id'] ?? '') ?></td>
-                            <td><?= e($c['nombre'] ?? '') ?></td>
-                            <td><?= e($c['email'] ?? '') ?></td>
-                            <td><?= e($c['telefono'] ?? '') ?></td>
-                            <td><?= e($c['direccion'] ?? '') ?></td>
-                        </tr>
-                    <?php endforeach; endif; ?>
-                </tbody>
-            </table>
+            <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+                <form method="GET" action="/cruds/clientes/listar.php" style="display:flex; gap:0.5rem; margin:0; align-items:center;">
+                    <input
+                        type="text"
+                        name="q"
+                        placeholder="Buscar nombre, correo o teléfono..."
+                        value="<?= e($busqueda) ?>"
+                        style="width:240px; padding:0.45rem;"
+                    >
+                    <button type="submit" class="btn btn-sec">Buscar</button>
+                    <?php if ($busqueda !== ''): ?>
+                        <a href="/cruds/clientes/listar.php" class="btn btn-sec">Limpiar</a>
+                    <?php endif; ?>
+                </form>
+                <a href="/cruds/clientes/crear.php" class="btn">+ Nuevo Cliente</a>
+            </div>
         </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nombre</th>
+                    <th>Correo</th>
+                    <th>Teléfono</th>
+                    <th>Dirección</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($clientes)): ?>
+                    <tr>
+                        <td colspan="6">
+                            <?= $busqueda !== '' ? 'No se encontraron clientes con ese criterio.' : 'No hay clientes registrados.' ?>
+                        </td>
+                    </tr>
+                <?php else: foreach ($clientes as $c): ?>
+                    <tr>
+                        <td><?= e($c['id'] ?? '') ?></td>
+                        <td><strong><?= e($c['_nombre']) ?></strong></td>
+                        <td><?= e($c['_correo'] !== '' ? $c['_correo'] : '—') ?></td>
+                        <td><?= e($c['_telefono'] !== '' ? $c['_telefono'] : '—') ?></td>
+                        <td><?= e($c['_direccion'] !== '' ? $c['_direccion'] : '—') ?></td>
+                        <td style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                            <a href="/cruds/clientes/editar.php?id=<?= e($c['id'] ?? '') ?>" class="btn btn-warn btn-sm">Editar</a>
+                            <form
+                                method="POST"
+                                action="/cruds/clientes/eliminar.php"
+                                style="margin:0;"
+                                onsubmit="return confirm('¿Eliminar este cliente?');"
+                            >
+                                <input type="hidden" name="id" value="<?= e($c['id'] ?? '') ?>">
+                                <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; endif; ?>
+            </tbody>
+        </table>
     </div>
-</body>
-</html>
+</div>
+
+<?php require_once __DIR__ . '/../../vistas/footer.php'; ?>

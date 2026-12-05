@@ -1,10 +1,7 @@
-"""Define la clase 'Compra', hereda de `Entidad`.
-
-Atributos: id (int) | vehiculo_id (int) | cantidad (int) | costo_unitario (float) | proveedor (str) | fecha (str)
-Métodos: costo_total() -> float | to_dict() -> dict
-"""
+"""Define la clase 'Compra', hereda de 'Entidad'."""
 
 from domain.entidad import Entidad
+
 
 class Compra(Entidad):
     """Representa la compra de unidades de un vehículo que aumenta el inventario."""
@@ -12,7 +9,6 @@ class Compra(Entidad):
     def __init__(self, vehiculo_id: int, cantidad: int, costo_unitario: float,
                  proveedor: str, fecha: str, compra_id: int = None):
         """Inicializa una nueva compra validando la cantidad y el costo."""
-
         super().__init__(compra_id)
 
         if cantidad <= 0:

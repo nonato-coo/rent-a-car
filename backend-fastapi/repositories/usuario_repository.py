@@ -1,24 +1,14 @@
-"""Define la clase 'UsuarioRepository'
-
-Métodos: 
-    _mapear(row) -> Usuario
-    crear(usuario: Usuario) -> int
-    listar_todos() -> list[Usuario]
-    obtener_por_id(usuario_id: int) -> Usuario | None
-    buscar_por_email(email: str) -> Usuario | None
-    actualizar(usuario: Usuario) -> None
-    eliminar(usuario_id: int) -> None
-"""
+"""Define la clase 'UsuarioRepository'."""
 
 from core.database import obtener_conexion
 from domain.usuario import Usuario
+
 
 class UsuarioRepository:
     """Gestiona las operaciones de acceso a datos de los usuarios."""
 
     def _mapear(self, row) -> Usuario:
         """Convierte una fila de la base de datos en un objeto Usuario."""
-
         return Usuario(
             usuario_id = row["id"],
             nombre = row["nombre"],
@@ -29,7 +19,6 @@ class UsuarioRepository:
 
     def crear(self, usuario: Usuario) -> int:
         """Registra un nuevo usuario y retorna su identificador."""
-
         conexion = obtener_conexion()
         cursor = conexion.cursor()
 
@@ -46,7 +35,6 @@ class UsuarioRepository:
 
     def listar_todos(self) -> list[Usuario]:
         """Obtiene todos los usuarios registrados."""
-
         conexion = obtener_conexion()
 
         filas = conexion.execute(
@@ -58,7 +46,6 @@ class UsuarioRepository:
 
     def obtener_por_id(self, usuario_id: int) -> Usuario | None:
         """Busca un usuario por su identificador, o None si no existe."""
-
         conexion = obtener_conexion()
 
         fila = conexion.execute(
@@ -71,7 +58,6 @@ class UsuarioRepository:
 
     def buscar_por_email(self, email: str) -> Usuario | None:
         """Busca un usuario por su correo electrónico, o None si no existe."""
-
         conexion = obtener_conexion()
 
         fila = conexion.execute(
@@ -84,7 +70,6 @@ class UsuarioRepository:
 
     def actualizar(self, usuario: Usuario) -> None:
         """Actualiza los datos de un usuario existente."""
-
         conexion = obtener_conexion()
 
         conexion.execute(
@@ -96,7 +81,6 @@ class UsuarioRepository:
 
     def eliminar(self, usuario_id: int) -> None:
         """Elimina un usuario por su identificador."""
-
         conexion = obtener_conexion()
 
         conexion.execute(

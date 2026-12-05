@@ -108,99 +108,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
+$tituloPagina = 'Editar Factura #' . $id . ' — Rent a Car';
+require_once __DIR__ . '/../../vistas/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Editar Factura — Rent a Car</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1e293b; }
-        nav { background: #1e293b; color: #fff; padding: 1rem 2rem; display: flex; justify-content: space-between; flex-wrap: wrap; }
-        nav a { color: #e2e8f0; text-decoration: none; margin-right: 1rem; font-weight: bold; }
-        .container { max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
-        .card { background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        .info-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.9rem; color: #475569; }
-        .field { margin-bottom: 1rem; }
-        label { display: block; margin-bottom: 0.35rem; font-weight: bold; font-size: 0.9rem; }
-        input, select { width: 100%; box-sizing: border-box; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 4px; }
-        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-        .actions { display: flex; gap: 0.6rem; margin-top: 1.25rem; }
-        .btn { padding: 0.55rem 1.1rem; background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-size: 0.9rem; }
-        .btn-sec { background: #64748b; }
-        .alert-err { background: #fee2e2; color: #b91c1c; padding: 0.8rem; border-radius: 4px; margin-bottom: 1rem; }
-    </style>
-</head>
-<body>
-    <nav>
-        <div>
-            <a href="/index.php">Inicio</a>
-            <a href="/cruds/facturas/listar.php">← Volver a Facturas</a>
+
+<div class="container-sm">
+    <?php if ($error !== ''): ?><div class="alert-err"><?= e($error) ?></div><?php endif; ?>
+
+    <div class="card">
+        <h2 style="margin-top:0;">Editar Factura #<?= e($id) ?></h2>
+
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.9rem; color: #475569;">
+            <strong>Detalle registrado:</strong> <?= e($detalleTexto) ?>
+            <?php if ((int) $datos['alquiler_id'] > 0): ?>
+                | <strong>Alquiler:</strong> #<?= e($datos['alquiler_id']) ?>
+            <?php endif; ?>
         </div>
-        <div><a href="/logout.php" style="color:#fca5a5;">Cerrar sesión</a></div>
-    </nav>
 
-    <div class="container">
-        <?php if ($error !== ''): ?><div class="alert-err"><?= e($error) ?></div><?php endif; ?>
+        <form method="POST" action="/cruds/facturas/editar.php?id=<?= e($id) ?>">
+            <input type="hidden" name="id" value="<?= e($id) ?>">
 
-        <div class="card">
-            <h2 style="margin-top:0;">Editar Factura #<?= e($id) ?></h2>
-
-            <div class="info-box">
-                <strong>Detalle registrado:</strong> <?= e($detalleTexto) ?>
-                <?php if ((int) $datos['alquiler_id'] > 0): ?>
-                    | <strong>Alquiler:</strong> #<?= e($datos['alquiler_id']) ?>
-                <?php endif; ?>
-            </div>
-
-            <form method="POST" action="/cruds/facturas/editar.php?id=<?= e($id) ?>">
-                <input type="hidden" name="id" value="<?= e($id) ?>">
-
-                <div class="row-2">
-                    <div class="field">
-                        <label for="fecha">Fecha</label>
-                        <input type="date" id="fecha" name="fecha" value="<?= e($datos['fecha']) ?>" required>
-                    </div>
-                    <div class="field">
-                        <label for="estado">Estado</label>
-                        <select id="estado" name="estado">
-                            <option value="pendiente" <?= $datos['estado'] === 'pendiente' ? 'selected' : '' ?>>Pendiente</option>
-                            <option value="pagada" <?= $datos['estado'] === 'pagada' ? 'selected' : '' ?>>Pagada</option>
-                            <option value="anulada" <?= $datos['estado'] === 'anulada' ? 'selected' : '' ?>>Anulada</option>
-                        </select>
-                    </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div>
+                    <label for="fecha">Fecha</label>
+                    <input type="date" id="fecha" name="fecha" value="<?= e($datos['fecha']) ?>" required>
                 </div>
-
-                <div class="field">
-                    <label for="cliente_id">Cliente</label>
-                    <select id="cliente_id" name="cliente_id" required>
-                        <option value="">Seleccione un cliente...</option>
-                        <?php foreach ($clientes as $c): ?>
-                            <?php $cid = (int) ($c['id'] ?? 0); ?>
-                            <option value="<?= e($cid) ?>" <?= (int) $datos['cliente_id'] === $cid ? 'selected' : '' ?>>
-                                #<?= e($cid) ?> — <?= e($c['nombre'] ?? $c['nombre_completo'] ?? '') ?>
-                            </option>
-                        <?php endforeach; ?>
+                <div>
+                    <label for="estado">Estado</label>
+                    <select id="estado" name="estado">
+                        <option value="pendiente" <?= $datos['estado'] === 'pendiente' ? 'selected' : '' ?>>Pendiente</option>
+                        <option value="pagada" <?= $datos['estado'] === 'pagada' ? 'selected' : '' ?>>Pagada</option>
+                        <option value="anulada" <?= $datos['estado'] === 'anulada' ? 'selected' : '' ?>>Anulada</option>
                     </select>
                 </div>
+            </div>
 
-                <div class="row-2">
-                    <div class="field">
-                        <label for="subtotal">Subtotal ($)</label>
-                        <input type="number" id="subtotal" name="subtotal" min="0" step="0.01" value="<?= e($datos['subtotal']) ?>" required>
-                    </div>
-                    <div class="field">
-                        <label for="impuesto">Impuesto ($)</label>
-                        <input type="number" id="impuesto" name="impuesto" min="0" step="0.01" value="<?= e($datos['impuesto']) ?>" required>
-                    </div>
-                </div>
+            <label for="cliente_id">Cliente</label>
+            <select id="cliente_id" name="cliente_id" required>
+                <option value="">Seleccione un cliente...</option>
+                <?php foreach ($clientes as $c): ?>
+                    <?php $cid = (int) ($c['id'] ?? 0); ?>
+                    <option value="<?= e($cid) ?>" <?= (int) $datos['cliente_id'] === $cid ? 'selected' : '' ?>>
+                        #<?= e($cid) ?> — <?= e($c['nombre'] ?? $c['nombre_completo'] ?? '') ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
 
-                <div class="actions">
-                    <button type="submit" class="btn">Actualizar Factura</button>
-                    <a href="/cruds/facturas/listar.php" class="btn btn-sec">Cancelar</a>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div>
+                    <label for="subtotal">Subtotal ($)</label>
+                    <input type="number" id="subtotal" name="subtotal" min="0" step="0.01" value="<?= e($datos['subtotal']) ?>" required>
                 </div>
-            </form>
-        </div>
+                <div>
+                    <label for="impuesto">Impuesto ($)</label>
+                    <input type="number" id="impuesto" name="impuesto" min="0" step="0.01" value="<?= e($datos['impuesto']) ?>" required>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 0.6rem; margin-top: 1.5rem;">
+                <button type="submit" class="btn btn-warn">Actualizar Factura</button>
+                <a href="/cruds/facturas/listar.php" class="btn btn-sec">Cancelar</a>
+            </div>
+        </form>
     </div>
-</body>
-</html>
+</div>
+
+<?php require_once __DIR__ . '/../../vistas/footer.php'; ?>

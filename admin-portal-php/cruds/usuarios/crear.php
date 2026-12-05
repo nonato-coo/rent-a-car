@@ -25,25 +25,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $error = extraerErrorApi($res['data'], 'Error al registrar usuario (' . $res['status'] . ').');
 }
+
+$tituloPagina = 'Nuevo Usuario — Rent a Car';
+require_once __DIR__ . '/../../vistas/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Nuevo Usuario — Rent a Car</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1e293b; }
-        .container { max-width: 600px; margin: 2rem auto; padding: 0 1rem; }
-        .card { background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        label { display: block; font-weight: bold; margin-top: 1rem; margin-bottom: 0.3rem; }
-        input, select { width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; }
-        .btn { padding: 0.6rem 1.2rem; background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-size: 0.95rem; display: inline-block; }
-        .btn-sec { background: #64748b; }
-        .alert-err { background: #fee2e2; color: #b91c1c; padding: 0.8rem; border-radius: 4px; margin-bottom: 1rem; }
-    </style>
-</head>
-<body>
-    <div class="container"><div class="card">
+
+<div class="container-sm">
+    <div class="card">
         <h2 style="margin-top:0;">Registrar Nuevo Usuario</h2>
         <?php if ($error !== ''): ?><div class="alert-err"><?= e($error) ?></div><?php endif; ?>
         <form method="POST" action="/cruds/usuarios/crear.php" autocomplete="off">
@@ -73,6 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <a href="/cruds/usuarios/listar.php" class="btn btn-sec">Cancelar</a>
             </div>
         </form>
-    </div></div>
-</body>
-</html>
+    </div>
+</div>
+
+<?php require_once __DIR__ . '/../../vistas/footer.php'; ?>

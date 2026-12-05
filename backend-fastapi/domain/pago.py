@@ -1,17 +1,13 @@
-"""Define la clase 'Pago', hereda de `Entidad`.
-
-Atributos: id (int) | alquiler_id (int) | monto (float, property) | fecha (str) | metodo (str)
-Métodos: to_dict() -> dict
-"""
+"""Define la clase 'Pago', hereda de 'Entidad'."""
 
 from domain.entidad import Entidad
+
 
 class Pago(Entidad):
     """Representa un pago simulado asociado a un alquiler."""
 
     def __init__(self, alquiler_id: int, monto: float, fecha: str, metodo: str, pago_id: int = None):
         """Inicializa un nuevo pago validando que el monto sea positivo."""
-
         super().__init__(pago_id)
 
         if monto <= 0:

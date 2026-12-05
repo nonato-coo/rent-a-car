@@ -15,120 +15,9 @@ const tablaHistorial = document.getElementById("tabla-historial");
 const subtituloCliente = document.getElementById("subtitulo-cliente");
 const btnSalir = document.getElementById("btn-salir");
 
-function obtenerFacturaGuardada() {
-  try {
-    const raw = sessionStorage.getItem("ultima_factura");
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function resolverMetodoPago(alquiler, facturaGuardada) {
-  const candidato =
-    alquiler.metodo_pago ||
-    alquiler.metodoPago ||
-    alquiler.pago?.metodo_pago ||
-    alquiler.factura?.metodo_pago ||
-    (facturaGuardada &&
-    (facturaGuardada.alquiler_id === alquiler.id ||
-      facturaGuardada.reserva_id === alquiler.id ||
-      facturaGuardada.id === alquiler.factura_id)
-      ? facturaGuardada.metodo_pago
-      : null);
-
-  if (!candidato || String(candidato).trim().toLowerCase() === "simulado") {
-    return selectPagoDefault();
-  }
-
-  return candidato;
-}
-
-function selectPagoDefault() {
-  return "Tarjeta de Crédito / Débito";
-}
-
-async function resolverTotal(alquiler, facturaGuardada) {
-  const directos = [
-    alquiler.total,
-    alquiler.monto_total,
-    alquiler.total_a_pagar,
-    alquiler.total_pagar,
-    alquiler.factura?.total,
-  ];
-
-  const encontrado = directos.find(
-    (v) =>
-      v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v)),
-  );
-
-  if (encontrado !== undefined) {
-    return Number(encontrado);
-  }
-
-  if (
-    facturaGuardada &&
-    (facturaGuardada.alquiler_id === alquiler.id ||
-      facturaGuardada.reserva_id === alquiler.id ||
-      facturaGuardada.id === alquiler.factura_id) &&
-    Number.isFinite(Number(facturaGuardada.total))
-  ) {
-    return Number(facturaGuardada.total);
-  }
-
-  // Si el backend no incluye 'total' en el alquiler, lo calculamos con el vehículo y fechas
-  if (alquiler.vehiculo_id && alquiler.fecha_inicio && alquiler.fecha_fin) {
-    try {
-      const vehiculoData = await api.obtenerVehiculoPorId(alquiler.vehiculo_id);
-      const precioDia = Number(
-        vehiculoData.precio_por_dia ??
-          vehiculoData.precioPorDia ??
-          vehiculoData.tarifa_diaria ??
-          vehiculoData.precio_dia ??
-          0,
-      );
-      const dias = calcularDiasAlquiler(
-        alquiler.fecha_inicio,
-        alquiler.fecha_fin,
-      );
-      const detalles = [
-        {
-          descripcion: "Alquiler",
-          cantidad: dias,
-          precio_unitario: precioDia,
-        },
-      ];
-      if (alquiler.seguro) {
-        detalles.push({
-          descripcion: "Seguro",
-          cantidad: dias,
-          precio_unitario: 10,
-        });
-      }
-      const resumen = calcularResumenCostos(detalles, CONFIG.IMPUESTO_TASA);
-      if (Number.isFinite(Number(resumen?.total))) {
-        return Number(resumen.total);
-      }
-    } catch {
-      return null;
-    }
-  }
-
-  return null;
-}
-
-const formatearTotal = (total) => {
-  const valor = Number(total);
-
-  if (total === null || total === undefined || !Number.isFinite(valor)) {
-    return "Pendiente";
-  }
-
-  return `${CONFIG.SIMBOLO_MONEDA}${valor.toFixed(2)}`;
-};
-
-const renderizarFilasHistorial = (filasEnriquecidas) =>
-  filasEnriquecidas
+// Función pura que transforma la lista de alquileres en filas HTML usando .map()
+const renderizarFilasHistorial = (alquileres) =>
+  alquileres
     .map(
       ({ alquiler: a, totalResuelto, metodoPagoResuelto }) => `
       <tr>
@@ -141,13 +30,8 @@ const renderizarFilasHistorial = (filasEnriquecidas) =>
         <td>${a.fecha_inicio}</td>
 
         <td>${a.fecha_fin}</td>
-
-        <td>${metodoPagoResuelto}</td>
-
-        <td class="text-end fw-semibold">
-          ${formatearTotal(totalResuelto)}
-        </td>
-
+        <td>${a.metodo_pago || "Simulado"}</td>
+        <td class="text-end fw-semibold">${CONFIG.SIMBOLO_MONEDA}${Number(a.total).toFixed(2)}</td>
         <td class="text-center">
           <span class="badge ${
             a.estado === "cancelado" || a.estado === "Cancelado"

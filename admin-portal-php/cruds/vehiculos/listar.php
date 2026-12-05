@@ -6,186 +6,297 @@ require_once __DIR__ . '/../../src/Helpers.php';
 
 Auth::requerirLogin();
 
-$servicio = new Recursos('/vehiculos');
-$raw = $servicio->listar();
-if (is_array($raw) && isset($raw['vehiculos']) && is_array($raw['vehiculos'])) {
-    $vehiculos = $raw['vehiculos'];
-} elseif (is_array($raw) && isset($raw['data']) && is_array($raw['data'])) {
-    $vehiculos = $raw['data'];
-} elseif (is_array($raw)) {
-    $vehiculos = $raw;
-} else {
-    $vehiculos = [];
-}
-
-$busqueda = trim($_GET['q'] ?? '');
-$soloDisponibles = isset($_GET['disponibles']) && $_GET['disponibles'] === '1';
-
-$precioMaxRaw = trim($_GET['precio_max'] ?? '');
-$precioMinRaw = trim($_GET['precio_min'] ?? '');
-$precioMax = '';
-$precioMin = '';
-$avisoFiltro = '';
-
-if ($precioMinRaw !== '') {
-    if (!is_numeric($precioMinRaw) || (float) $precioMinRaw < 0) {
-        $avisoFiltro = 'El precio mínimo no puede ser un número negativo.';
-    } else {
-        $precioMin = (string) (float) $precioMinRaw;
+$extraerLista = static function ($raw, string $clave): array {
+    if (is_array($raw) && isset($raw[$clave]) && is_array($raw[$clave])) {
+        return $raw[$clave];
     }
-}
 
-if ($avisoFiltro === '' && $precioMaxRaw !== '') {
-    if (!is_numeric($precioMaxRaw) || (float) $precioMaxRaw < 0) {
-        $avisoFiltro = 'El precio máximo no puede ser un número negativo.';
-    } else {
-        $precioMax = (string) (float) $precioMaxRaw;
+    if (is_array($raw) && isset($raw['data']) && is_array($raw['data'])) {
+        return $raw['data'];
     }
-}
 
-if ($avisoFiltro === '' && $precioMin !== '' && $precioMax !== '' && (float) $precioMax < (float) $precioMin) {
-    $avisoFiltro = 'El precio máximo no puede ser menor que el precio mínimo.';
-}
+    return is_array($raw) ? $raw : [];
+};
+
+$servicioVehiculos = new Recursos('/vehiculos');
+$vehiculos = $extraerLista($servicioVehiculos->listar(), 'vehiculos');
+
+$busqueda = trim((string) ($_GET['q'] ?? ''));
 
 if ($busqueda !== '') {
     $needle = mb_strtolower($busqueda);
-    $vehiculos = $servicio->filtrar(
+
+    $vehiculos = array_values(array_filter(
         $vehiculos,
-        fn(array $v): bool =>
+        static fn(array $v): bool =>
             str_contains(mb_strtolower((string) ($v['marca'] ?? '')), $needle) ||
-            str_contains(mb_strtolower((string) ($v['modelo'] ?? '')), $needle)
-    );
+            str_contains(mb_strtolower((string) ($v['modelo'] ?? '')), $needle) ||
+            str_contains(mb_strtolower((string) ($v['categoria'] ?? '')), $needle) ||
+            str_contains(mb_strtolower((string) ($v['anio'] ?? '')), $needle)
+    ));
 }
 
-if ($soloDisponibles) {
-    $vehiculos = $servicio->filtrar(
-        $vehiculos,
-        fn(array $v): bool => (int) ($v['stock_total'] ?? 0) > 0 && (($v['disponible'] ?? true) !== false)
-    );
-}
+$inventario = array_map(
+    static function (array $v): array {
+        $stockTotal = max(0, (int) ($v['stock_total'] ?? 0));
+        $habilitado = !empty($v['habilitado']);
 
-if ($avisoFiltro === '' && $precioMin !== '') {
-    $minVal = (float) $precioMin;
-    $vehiculos = $servicio->filtrar(
-        $vehiculos,
-        fn(array $v): bool => ((float) ($v['precio_por_dia'] ?? 0)) >= $minVal
-    );
-}
+        // FastAPI es la autoridad del inventario disponible.
+        $disponiblesApi = max(
+            0,
+            (int) ($v['disponibles'] ?? 0)
+        );
 
-if ($avisoFiltro === '' && $precioMax !== '') {
-    $maxVal = (float) $precioMax;
-    $vehiculos = $servicio->filtrar(
-        $vehiculos,
-        fn(array $v): bool => ((float) ($v['precio_por_dia'] ?? 0)) <= $maxVal
-    );
-}
+        $stockDisponible = $habilitado
+            ? min($stockTotal, $disponiblesApi)
+            : 0;
 
-$stockTotal = (int) $servicio->sumarCampo($vehiculos, 'stock_total');
+        $ocupadas = max(0, $stockTotal - $stockDisponible);
 
-$mensaje = $_GET['msg'] ?? '';
-$error   = $_GET['err'] ?? '';
+        $motivos = [];
+
+        if (!$habilitado) {
+            $motivos[] = 'Lote deshabilitado';
+        }
+
+        if ($ocupadas > 0 && $habilitado) {
+            $motivos[] = $ocupadas . ' unidad(es) no disponible(s)';
+        }
+
+        if ($stockTotal <= 0) {
+            $motivos[] = 'Sin stock';
+        }
+
+        return array_merge($v, [
+            '_stock_total' => $stockTotal,
+            '_stock_disponible' => $stockDisponible,
+            '_ocupadas' => $ocupadas,
+            '_disponible' => $habilitado && $stockDisponible > 0,
+            '_motivo' => !empty($motivos)
+                ? implode(' · ', $motivos)
+                : 'Sin unidades disponibles',
+        ]);
+    },
+    $vehiculos
+);
+
+$lotesDisponibles = array_values(array_filter(
+    $inventario,
+    static fn(array $v): bool => !empty($v['_disponible'])
+));
+
+$lotesNoDisponibles = array_values(array_filter(
+    $inventario,
+    static fn(array $v): bool => empty($v['_disponible'])
+));
+
+$mensaje = trim((string) ($_GET['msg'] ?? ''));
+$error = trim((string) ($_GET['err'] ?? ''));
+
+$tituloPagina = 'Inventario de Vehículos — Rent a Car';
+require_once __DIR__ . '/../../vistas/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Vehículos — Rent a Car</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1e293b; }
-        nav { background: #1e293b; color: #fff; padding: 1rem 2rem; display: flex; justify-content: space-between; flex-wrap: wrap; }
-        nav a { color: #e2e8f0; text-decoration: none; margin-right: 0.9rem; font-weight: bold; }
-        .container { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
-        .card { background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem; }
-        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-        th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #e2e8f0; }
-        th { background: #f8fafc; }
-        .btn { padding: 0.5rem 1rem; background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-size: 0.9rem; display: inline-block; }
-        .btn-warn { background: #d97706; }
-        .btn-danger { background: #dc2626; }
-        .btn-sec { background: #64748b; }
-        .alert-ok { background: #dcfce7; color: #166534; padding: 0.8rem; border-radius: 4px; margin-bottom: 1rem; }
-        .alert-err { background: #fee2e2; color: #b91c1c; padding: 0.8rem; border-radius: 4px; margin-bottom: 1rem; }
-    </style>
-</head>
-<body>
-    <nav>
-        <div>
-            <a href="/index.php">Inicio</a>
-            <a href="/cruds/usuarios/listar.php">Usuarios</a>
-            <a href="/cruds/clientes/listar.php">Clientes</a>
-            <a href="/cruds/vehiculos/listar.php">Vehículos</a>
-            <a href="/cruds/alquileres/listar.php">Alquileres</a>
-            <a href="/cruds/compras/listar.php">Compras</a>
-            <a href="/cruds/pagos/listar.php">Pagos</a>
-            <a href="/cruds/facturas/listar.php">Facturas</a>
-            <a href="/cruds/mantenimientos/listar.php">Mantenimiento</a>
-        </div>
-        <div><a href="/logout.php" style="color:#fca5a5;">Cerrar sesión</a></div>
-    </nav>
 
-    <div class="container">
-        <?php if ($mensaje !== ''): ?><div class="alert-ok"><?= e($mensaje) ?></div><?php endif; ?>
-        <?php if ($error !== ''): ?><div class="alert-err"><?= e($error) ?></div><?php endif; ?>
-        <?php if ($avisoFiltro !== ''): ?><div class="alert-err"><?= e($avisoFiltro) ?></div><?php endif; ?>
+<div class="container">
 
-        <div class="card">
-            <div class="header-row">
-                <div>
-                    <h2 style="margin:0;">Gestión de Vehículos</h2>
-                    <small style="color:#64748b;">Modelos: <?= count($vehiculos) ?> | Stock total: <?= $stockTotal ?></small>
-                </div>
-                <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-                    <form method="GET" action="/cruds/vehiculos/listar.php" style="display:flex; gap:0.4rem; margin:0; flex-wrap:wrap; align-items:center;">
-                        <input type="text" name="q" placeholder="Marca o modelo..." value="<?= e($busqueda) ?>" style="padding:0.45rem; border:1px solid #cbd5e1; border-radius:4px;">
-                        <input type="number" step="0.01" min="0" name="precio_min" placeholder="Precio mín. ($)" value="<?= e($precioMin) ?>" style="width:125px; padding:0.45rem; border:1px solid #cbd5e1; border-radius:4px;">
-                        <input type="number" step="0.01" min="0" name="precio_max" placeholder="Precio máx. ($)" value="<?= e($precioMax) ?>" style="width:125px; padding:0.45rem; border:1px solid #cbd5e1; border-radius:4px;">
-                        <label style="font-size:0.85rem; display:flex; align-items:center; gap:0.25rem;">
-                            <input type="checkbox" name="disponibles" value="1" <?= $soloDisponibles ? 'checked' : '' ?>>
-                            Con stock
-                        </label>
-                        <button type="submit" class="btn btn-sec">Filtrar</button>
-                        <a href="/cruds/vehiculos/listar.php" class="btn btn-sec">Limpiar</a>
-                    </form>
-                    <a href="/cruds/vehiculos/crear.php" class="btn">+ Nuevo Vehículo</a>
-                </div>
+    <?php if ($mensaje !== ''): ?>
+        <div class="alert-ok"><?= e($mensaje) ?></div>
+    <?php endif; ?>
+
+    <?php if ($error !== ''): ?>
+        <div class="alert-err"><?= e($error) ?></div>
+    <?php endif; ?>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="header-row">
+            <div>
+                <h2 style="margin:0;">Inventario de Vehículos Disponibles</h2>
+                <small style="color:#64748b;">
+                    Lotes disponibles: <?= count($lotesDisponibles) ?>
+                    |
+                    Lotes no disponibles: <?= count($lotesNoDisponibles) ?>
+                </small>
             </div>
 
-            <table>
-                <thead>
+            <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                <form
+                    method="GET"
+                    action="/cruds/vehiculos/listar.php"
+                    style="display:flex;gap:0.4rem;margin:0;"
+                >
+                    <input
+                        type="text"
+                        name="q"
+                        placeholder="Buscar marca, modelo, año o categoría..."
+                        value="<?= e($busqueda) ?>"
+                    >
+
+                    <button type="submit" class="btn btn-sec">Buscar</button>
+
+                    <?php if ($busqueda !== ''): ?>
+                        <a href="/cruds/vehiculos/listar.php" class="btn btn-sec">
+                            Limpiar
+                        </a>
+                    <?php endif; ?>
+                </form>
+
+                <a href="/cruds/vehiculos/crear.php" class="btn">
+                    + Nuevo Lote
+                </a>
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Vehículo</th>
+                    <th>Año</th>
+                    <th>Categoría</th>
+                    <th>Tarifa / Día</th>
+                    <th>Disponibles / Stock</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <?php if (empty($lotesDisponibles)): ?>
                     <tr>
-                        <th>ID</th>
-                        <th>Marca</th>
-                        <th>Modelo</th>
-                        <th>Año</th>
-                        <th>Precio / Día</th>
-                        <th>Stock</th>
-                        <th>Acciones</th>
+                        <td colspan="7">No hay vehículos disponibles.</td>
                     </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($vehiculos)): ?>
-                        <tr><td colspan="7">No hay vehículos registrados.</td></tr>
-                    <?php else: foreach ($vehiculos as $v): ?>
+                <?php else: ?>
+                    <?php foreach ($lotesDisponibles as $v): ?>
+                        <?php $vid = (int) ($v['id'] ?? 0); ?>
+
                         <tr>
-                            <td><?= e($v['id'] ?? '') ?></td>
-                            <td><?= e($v['marca'] ?? '') ?></td>
-                            <td><?= e($v['modelo'] ?? '') ?></td>
+                            <td><?= e($vid) ?></td>
+
+                            <td>
+                                <strong>
+                                    <?= e(($v['marca'] ?? '') . ' ' . ($v['modelo'] ?? '')) ?>
+                                </strong>
+                            </td>
+
                             <td><?= e($v['anio'] ?? '') ?></td>
-                            <td>$<?= e(number_format((float) ($v['precio_por_dia'] ?? 0), 2)) ?></td>
-                            <td><?= e($v['stock_total'] ?? 0) ?></td>
-                            <td style="display:flex; gap:0.4rem;">
-                                <a href="/cruds/vehiculos/editar.php?id=<?= e($v['id']) ?>" class="btn btn-warn">Editar</a>
-                                <form method="POST" action="/cruds/vehiculos/eliminar.php" style="margin:0;">
-                                    <input type="hidden" name="id" value="<?= e($v['id']) ?>">
-                                    <button type="submit" class="btn btn-danger">Eliminar</button>
+                            <td><?= e($v['categoria'] ?? '') ?></td>
+
+                            <td>
+                                $<?= e(number_format(
+                                    (float) ($v['precio_por_dia'] ?? 0),
+                                    2
+                                )) ?>
+                            </td>
+
+                            <td>
+                                <strong><?= e($v['_stock_disponible']) ?></strong>
+                                / <?= e($v['_stock_total']) ?>
+                            </td>
+
+                            <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                                <a
+                                    href="/cruds/vehiculos/editar.php?id=<?= e($vid) ?>"
+                                    class="btn btn-warn btn-sm"
+                                >
+                                    Editar
+                                </a>
+
+                                <form
+                                    method="POST"
+                                    action="/cruds/vehiculos/eliminar.php"
+                                    style="margin:0;"
+                                    onsubmit="return confirm('¿Deshabilitar el lote #<?= e($vid) ?>?');"
+                                >
+                                    <input type="hidden" name="id" value="<?= e($vid) ?>">
+
+                                    <button type="submit" class="btn btn-danger btn-sm">
+                                        Deshabilitar
+                                    </button>
                                 </form>
                             </td>
                         </tr>
-                    <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
     </div>
-</body>
-</html>
+
+    <div class="card" style="border-left:4px solid #dc2626;">
+        <div class="header-row">
+            <div>
+                <h3 style="margin:0;color:#991b1b;">
+                    Vehículos No Disponibles (<?= count($lotesNoDisponibles) ?>)
+                </h3>
+
+                <small style="color:#64748b;">
+                    Lotes deshabilitados, sin stock o sin unidades disponibles.
+                </small>
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Vehículo</th>
+                    <th>Año</th>
+                    <th>Categoría</th>
+                    <th>No disponibles / Total</th>
+                    <th>Motivo</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <?php if (empty($lotesNoDisponibles)): ?>
+                    <tr>
+                        <td colspan="8">
+                            Todos los lotes tienen unidades disponibles.
+                        </td>
+                    </tr>
+                <?php else: ?>
+                    <?php foreach ($lotesNoDisponibles as $v): ?>
+                        <?php $vid = (int) ($v['id'] ?? 0); ?>
+
+                        <tr style="background:#fef2f2;">
+                            <td>#<?= e($vid) ?></td>
+
+                            <td>
+                                <strong>
+                                    <?= e(($v['marca'] ?? '') . ' ' . ($v['modelo'] ?? '')) ?>
+                                </strong>
+                            </td>
+
+                            <td><?= e($v['anio'] ?? '') ?></td>
+                            <td><?= e($v['categoria'] ?? '') ?></td>
+
+                            <td>
+                                <strong><?= e($v['_ocupadas']) ?></strong>
+                                / <?= e($v['_stock_total']) ?>
+                            </td>
+
+                            <td><?= e($v['_motivo']) ?></td>
+
+                            <td>
+                                <strong style="color:#991b1b;">
+                                    No disponible
+                                </strong>
+                            </td>
+
+                            <td>
+                                <a
+                                    href="/cruds/vehiculos/editar.php?id=<?= e($vid) ?>"
+                                    class="btn btn-warn btn-sm"
+                                >
+                                    Editar
+                                </a>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<?php require_once __DIR__ . '/../../vistas/footer.php'; ?>

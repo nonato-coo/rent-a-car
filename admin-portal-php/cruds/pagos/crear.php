@@ -1,3 +1,4 @@
+
 <?php
 require_once __DIR__ . '/../../config.php';
 require_once __DIR__ . '/../../src/Auth.php';
@@ -6,245 +7,351 @@ require_once __DIR__ . '/../../src/Helpers.php';
 
 Auth::requerirLogin();
 
-$extraerLista = static function ($raw, string $clave): array {
-    if (is_array($raw) && isset($raw[$clave]) && is_array($raw[$clave])) {
-        return $raw[$clave];
-    }
-    if (is_array($raw) && isset($raw['data']) && is_array($raw['data'])) {
-        return $raw['data'];
-    }
-    return is_array($raw) ? $raw : [];
-};
-
 $servicio = new Recursos('/pagos');
-$alquileres = $extraerLista((new Recursos('/alquileres'))->listar(), 'alquileres');
-$clientes   = $extraerLista((new Recursos('/clientes'))->listar(), 'clientes');
-$vehiculos  = $extraerLista((new Recursos('/vehiculos'))->listar(), 'vehiculos');
-$facturas   = $extraerLista((new Recursos('/facturas'))->listar(), 'facturas');
-$pagosExist = $extraerLista($servicio->listar(), 'pagos');
 
-$mapaClientes = array_reduce($clientes, function (array $acc, array $c): array {
-    $cid = (int) ($c['id'] ?? 0);
-    if ($cid > 0) {
-        $acc[$cid] = trim((string) ($c['nombre'] ?? $c['nombre_completo'] ?? ('Cliente #' . $cid)));
-    }
-    return $acc;
-}, []);
+$alquileres = (new Recursos('/alquileres'))->listar();
+$clientes = (new Recursos('/clientes'))->listar();
+$vehiculos = (new Recursos('/vehiculos'))->listar();
+$facturas = (new Recursos('/facturas'))->listar();
 
-$mapaVehiculos = array_reduce($vehiculos, function (array $acc, array $v): array {
-    $vid = (int) ($v['id'] ?? 0);
-    if ($vid > 0) {
-        $acc[$vid] = [
-            'texto'  => trim((string) (($v['marca'] ?? '') . ' ' . ($v['modelo'] ?? ''))),
-            'precio' => (float) ($v['precio_por_dia'] ?? $v['precio_dia'] ?? 0),
-        ];
-    }
-    return $acc;
-}, []);
+// Los pagos siempre proceden de FastAPI.
+$resultadoPagos = $servicio->listarResultado();
+$pagos = $resultadoPagos['data'];
 
-$pagosPorAlquiler = array_reduce($pagosExist, function (array $acc, array $p): array {
-    $aid = (int) ($p['alquiler_id'] ?? 0);
-    if ($aid > 0 && strtolower(trim((string) ($p['estado'] ?? 'completado'))) !== 'anulado') {
-        $acc[$aid] = ($acc[$aid] ?? 0.0) + (float) ($p['monto'] ?? 0);
-    }
-    return $acc;
-}, []);
+$error = '';
 
-$facturasPorAlquiler = array_reduce($facturas, function (array $acc, array $f): array {
-    $aid = (int) ($f['alquiler_id'] ?? 0);
-    if ($aid > 0) {
-        $acc[$aid] = $f;
-    }
-    return $acc;
-}, []);
+if (!$resultadoPagos['ok']) {
+    $error = 'No se pudieron consultar los pagos existentes. ' .
+        ($resultadoPagos['error'] ?? '');
+}
 
-$calcularMontoAlquiler = static function (array $a) use ($mapaVehiculos, $facturasPorAlquiler): float {
-    foreach (['total', 'costo_total', 'precio_total', 'monto_total', 'monto', 'subtotal'] as $k) {
-        if (isset($a[$k]) && is_numeric($a[$k]) && (float) $a[$k] > 0) {
-            return (float) $a[$k];
+$mapaClientes = array_reduce(
+    $clientes,
+    function (array $acc, array $c): array {
+        $id = (int) ($c['id'] ?? 0);
+
+        if ($id > 0) {
+            $acc[$id] = trim(
+                (string) ($c['nombre'] ?? $c['nombre_completo'] ?? 'Cliente #' . $id)
+            );
+        }
+
+        return $acc;
+    },
+    []
+);
+
+$mapaVehiculos = array_reduce(
+    $vehiculos,
+    function (array $acc, array $v): array {
+        $id = (int) ($v['id'] ?? 0);
+
+        if ($id > 0) {
+            $acc[$id] = [
+                'texto' => trim(
+                    (string) (($v['marca'] ?? '') . ' ' . ($v['modelo'] ?? ''))
+                ),
+                'precio' => (float) (
+                    $v['precio_por_dia'] ?? $v['precio_dia'] ?? 0
+                ),
+            ];
+        }
+
+        return $acc;
+    },
+    []
+);
+
+$pagosPorAlquiler = array_reduce(
+    $pagos,
+    function (array $acc, array $p): array {
+        $id = (int) ($p['alquiler_id'] ?? 0);
+
+        if ($id > 0) {
+            $acc[$id] = ($acc[$id] ?? 0.0) +
+                (float) ($p['monto'] ?? 0);
+        }
+
+        return $acc;
+    },
+    []
+);
+
+$facturasPorAlquiler = array_reduce(
+    $facturas,
+    function (array $acc, array $f): array {
+        $id = (int) ($f['alquiler_id'] ?? 0);
+
+        if ($id > 0) {
+            $acc[$id] = $f;
+        }
+
+        return $acc;
+    },
+    []
+);
+
+$calcularMontoAlquiler = static function (array $a) use (
+    $mapaVehiculos,
+    $facturasPorAlquiler
+): float {
+    $id = (int) ($a['id'] ?? 0);
+
+    if (isset($facturasPorAlquiler[$id])) {
+        $total = (float) ($facturasPorAlquiler[$id]['total'] ?? 0);
+
+        if ($total > 0) {
+            return $total;
         }
     }
-    $aid = (int) ($a['id'] ?? 0);
-    if ($aid > 0 && isset($facturasPorAlquiler[$aid])) {
-        $valF = (float) ($facturasPorAlquiler[$aid]['total'] ?? 0);
-        if ($valF > 0) {
-            return $valF;
+
+    foreach (
+        ['total', 'costo_total', 'precio_total', 'monto_total', 'monto']
+        as $campo
+    ) {
+        if (
+            isset($a[$campo]) &&
+            is_numeric($a[$campo]) &&
+            (float) $a[$campo] > 0
+        ) {
+            return (float) $a[$campo];
         }
     }
-    $vid = (int) ($a['vehiculo_id'] ?? 0);
-    $precioDia = (float) ($mapaVehiculos[$vid]['precio'] ?? 0);
+
+    $vehiculoId = (int) ($a['vehiculo_id'] ?? 0);
+    $precioDia = (float) ($mapaVehiculos[$vehiculoId]['precio'] ?? 0);
+
     if ($precioDia <= 0) {
         return 0.0;
     }
+
     $dias = 1;
-    $fIni = trim((string) ($a['fecha_inicio'] ?? ''));
-    $fFin = trim((string) ($a['fecha_fin'] ?? ''));
-    if ($fIni !== '' && $fFin !== '') {
+    $inicio = trim((string) ($a['fecha_inicio'] ?? ''));
+    $fin = trim((string) ($a['fecha_fin'] ?? ''));
+
+    if ($inicio !== '' && $fin !== '') {
         try {
-            $d1 = new DateTimeImmutable(substr($fIni, 0, 10));
-            $d2 = new DateTimeImmutable(substr($fFin, 0, 10));
+            $d1 = new DateTimeImmutable(substr($inicio, 0, 10));
+            $d2 = new DateTimeImmutable(substr($fin, 0, 10));
             $dias = max(1, (int) $d1->diff($d2)->days);
         } catch (Throwable $e) {
             $dias = 1;
         }
     }
-    $cant = max(1, (int) ($a['cantidad'] ?? 1));
-    return round($dias * $precioDia * $cant, 2);
+
+    $cantidad = max(1, (int) ($a['cantidad'] ?? 1));
+
+    return round($dias * $precioDia * $cantidad, 2);
 };
 
-$alquileresCobrables = array_values(array_filter(
+$alquileresDisponibles = array_values(array_filter(
     $alquileres,
-    static function (array $a) use ($pagosPorAlquiler, $calcularMontoAlquiler): bool {
-        $aid = (int) ($a['id'] ?? 0);
-        $estado = strtolower(trim((string) ($a['estado'] ?? '')));
-        if ($estado === 'cancelado') {
-            return false;
-        }
-        $totalAlq = $calcularMontoAlquiler($a);
-        $pagado = (float) ($pagosPorAlquiler[$aid] ?? 0);
-        return $totalAlq <= 0 || $pagado < ($totalAlq - 0.01);
-    }
+    static fn(array $a): bool =>
+        strtolower(trim((string) ($a['estado'] ?? ''))) !== 'cancelado'
 ));
 
-$error = '';
 $datos = [
     'alquiler_id' => trim((string) ($_GET['alquiler_id'] ?? '')),
-    'monto'       => '',
-    'metodo'      => 'Tarjeta',
-    'fecha'       => date('Y-m-d'),
+    'monto' => '',
+    'metodo' => 'Tarjeta',
+    'fecha' => date('Y-m-d'),
 ];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
     $datos['alquiler_id'] = trim((string) ($_POST['alquiler_id'] ?? ''));
-    $datos['monto']       = trim((string) ($_POST['monto'] ?? ''));
-    $datos['metodo']      = trim((string) ($_POST['metodo'] ?? 'Tarjeta'));
-    $datos['fecha']       = trim((string) ($_POST['fecha'] ?? date('Y-m-d')));
+    $datos['monto'] = trim((string) ($_POST['monto'] ?? ''));
+    $datos['metodo'] = trim((string) ($_POST['metodo'] ?? 'Tarjeta'));
+    $datos['fecha'] = trim((string) ($_POST['fecha'] ?? ''));
 
     $alquilerId = (int) $datos['alquiler_id'];
-    $montoVal   = is_numeric($datos['monto']) ? round((float) $datos['monto'], 2) : 0.0;
+    $monto = is_numeric($datos['monto'])
+        ? round((float) $datos['monto'], 2)
+        : 0.0;
 
-    $alqEncontrado = array_values(array_filter($alquileres, fn(array $a): bool => (int) ($a['id'] ?? 0) === $alquilerId));
-    $alq = $alqEncontrado[0] ?? null;
+    $alquiler = null;
 
-    if ($alquilerId <= 0 || !is_array($alq)) {
+    foreach ($alquileres as $a) {
+        if ((int) ($a['id'] ?? 0) === $alquilerId) {
+            $alquiler = $a;
+            break;
+        }
+    }
+
+    $metodosPermitidos = ['Tarjeta', 'Efectivo', 'Transferencia'];
+
+    if ($alquilerId <= 0 || $alquiler === null) {
         $error = 'Debes seleccionar un alquiler válido.';
-    } elseif (strtolower(trim((string) ($alq['estado'] ?? ''))) === 'cancelado') {
+    } elseif (
+        strtolower(trim((string) ($alquiler['estado'] ?? ''))) === 'cancelado'
+    ) {
         $error = 'No se pueden registrar pagos para un alquiler cancelado.';
-    } elseif ($montoVal <= 0) {
-        $error = 'El monto del pago debe ser mayor a $0.00.';
-    } elseif ($datos['fecha'] === '') {
-        $error = 'La fecha del pago es obligatoria.';
+    } elseif ($monto <= 0) {
+        $error = 'El monto debe ser mayor a $0.00.';
+    } elseif (!in_array($datos['metodo'], $metodosPermitidos, true)) {
+        $error = 'El método de pago seleccionado no es válido.';
+    } elseif (
+        !DateTimeImmutable::createFromFormat('!Y-m-d', $datos['fecha']) ||
+        DateTimeImmutable::createFromFormat('!Y-m-d', $datos['fecha'])->format('Y-m-d')
+            !== $datos['fecha']
+    ) {
+        $error = 'La fecha del pago no es válida.';
     } else {
-        $totalAlq = $calcularMontoAlquiler($alq);
+        $totalAlquiler = $calcularMontoAlquiler($alquiler);
         $yaPagado = (float) ($pagosPorAlquiler[$alquilerId] ?? 0);
-        if ($totalAlq > 0 && ($yaPagado + $montoVal) > ($totalAlq + 0.01)) {
-            $saldo = max(0, round($totalAlq - $yaPagado, 2));
-            $error = 'El monto excede el saldo pendiente ($' . number_format($saldo, 2) . ').';
+        $saldo = round($totalAlquiler - $yaPagado, 2);
+
+        if ($totalAlquiler > 0 && $monto > $saldo + 0.01) {
+            $error = 'El pago supera el saldo pendiente de $' .
+                number_format(max(0, $saldo), 2) . '.';
         } else {
             $payload = [
                 'alquiler_id' => $alquilerId,
-                'monto'       => $montoVal,
-                'metodo'      => $datos['metodo'],
-                'fecha'       => $datos['fecha'],
+                'monto' => $monto,
+                'metodo' => $datos['metodo'],
+                'fecha' => $datos['fecha'],
             ];
+
             $res = $servicio->crear($payload);
+
             if ($res['ok']) {
-                // Si el alquiler quedó saldado y tiene factura, marcar factura como pagada
-                if (isset($facturasPorAlquiler[$alquilerId]) && ($totalAlq <= 0 || ($yaPagado + $montoVal) >= ($totalAlq - 0.01))) {
-                    $facId = (int) ($facturasPorAlquiler[$alquilerId]['id'] ?? 0);
-                    if ($facId > 0) {
-                        (new Recursos('/facturas'))->actualizar($facId, ['estado' => 'pagada']);
-                    }
-                }
-                header('Location: /cruds/pagos/listar.php?msg=' . urlencode('Pago registrado correctamente.'));
+                header(
+                    'Location: /cruds/pagos/listar.php?msg=' .
+                    urlencode('Pago registrado correctamente.')
+                );
                 exit;
             }
-            $error = extraerErrorApi($res['data'], 'Error al registrar pago (' . $res['status'] . ').');
+
+            $error = extraerErrorApi(
+                $res['data'] ?? null,
+                'No se pudo registrar el pago (' . $res['status'] . ').'
+            );
         }
     }
 }
+
+$tituloPagina = 'Nuevo Pago — Rent a Car';
+require_once __DIR__ . '/../../vistas/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Nuevo Pago — Rent a Car</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1e293b; }
-        .container { max-width: 620px; margin: 2rem auto; padding: 0 1rem; }
-        .card { background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        label { display: block; font-weight: bold; margin-top: 1rem; margin-bottom: 0.3rem; }
-        input, select { width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; }
-        small.hint { display: block; color: #64748b; margin-top: 0.25rem; font-size: 0.82rem; }
-        .btn { padding: 0.6rem 1.2rem; background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-size: 0.95rem; display: inline-block; }
-        .btn-sec { background: #64748b; }
-        .alert-err { background: #fee2e2; color: #b91c1c; padding: 0.8rem; border-radius: 4px; margin-bottom: 1rem; }
-    </style>
-</head>
-<body>
-    <div class="container"><div class="card">
+
+<div class="container-sm">
+    <div class="card">
         <h2 style="margin-top:0;">Registrar Nuevo Pago</h2>
-        <?php if ($error !== ''): ?><div class="alert-err"><?= e($error) ?></div><?php endif; ?>
+
+        <?php if ($error !== ''): ?>
+            <div class="alert-err"><?= e($error) ?></div>
+        <?php endif; ?>
+
         <form method="POST" action="/cruds/pagos/crear.php">
-            <label>Alquiler con saldo pendiente</label>
+            <label>Alquiler</label>
+
             <select name="alquiler_id" id="alquiler_id" required>
                 <option value="">Seleccione alquiler...</option>
-                <?php foreach ($alquileresCobrables as $a):
+
+                <?php foreach ($alquileresDisponibles as $a):
                     $aid = (int) ($a['id'] ?? 0);
                     $cid = (int) ($a['cliente_id'] ?? 0);
                     $vid = (int) ($a['vehiculo_id'] ?? 0);
-                    $clienteNom = $mapaClientes[$cid] ?? ('Cliente #' . $cid);
-                    $vehiculoNom = $mapaVehiculos[$vid]['texto'] ?? ('Vehículo #' . $vid);
-                    $totalAlq = $calcularMontoAlquiler($a);
+
+                    $cliente = $mapaClientes[$cid] ?? ('Cliente #' . $cid);
+                    $vehiculo = $mapaVehiculos[$vid]['texto'] ?? ('Vehículo #' . $vid);
+
+                    $estado = ucfirst(
+                        strtolower(trim((string) ($a['estado'] ?? 'reservado')))
+                    );
+
+                    $total = $calcularMontoAlquiler($a);
                     $pagado = (float) ($pagosPorAlquiler[$aid] ?? 0);
-                    $saldo = max(0, round($totalAlq - $pagado, 2));
+                    $saldo = max(0, round($total - $pagado, 2));
+
+                    $resumen = $pagado > 0
+                        ? 'Abonado: $' . number_format($pagado, 2) .
+                            ' | Pendiente: $' . number_format($saldo, 2)
+                        : 'Pendiente: $' . number_format($total, 2);
                 ?>
-                    <option value="<?= e($aid) ?>" data-saldo="<?= e($saldo) ?>" <?= (int) $datos['alquiler_id'] === $aid ? 'selected' : '' ?>>
-                        Alquiler #<?= e($aid) ?> — <?= e($clienteNom) ?> (<?= e($vehiculoNom) ?>) — Saldo: $<?= e(number_format($saldo, 2)) ?>
+                    <option
+                        value="<?= e($aid) ?>"
+                        data-saldo="<?= e($saldo) ?>"
+                        <?= (int) $datos['alquiler_id'] === $aid ? 'selected' : '' ?>
+                    >
+                        #<?= e($aid) ?> [<?= e($estado) ?>] —
+                        <?= e($cliente) ?> (<?= e($vehiculo) ?>) —
+                        <?= e($resumen) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
-            <?php if (empty($alquileresCobrables)): ?>
-                <small class="hint" style="color:#b91c1c;">No hay alquileres activos/reservados con saldo pendiente.</small>
+
+            <?php if (empty($alquileresDisponibles)): ?>
+                <small class="hint">
+                    No hay alquileres disponibles para registrar pagos.
+                </small>
             <?php endif; ?>
 
             <label>Monto ($)</label>
-            <input type="number" step="0.01" min="0.01" name="monto" id="monto" value="<?= e($datos['monto']) ?>" required>
+            <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                name="monto"
+                id="monto"
+                value="<?= e($datos['monto']) ?>"
+                required
+            >
 
             <label>Método de pago</label>
             <select name="metodo" required>
                 <?php foreach (['Tarjeta', 'Efectivo', 'Transferencia'] as $m): ?>
-                    <option value="<?= e($m) ?>" <?= $datos['metodo'] === $m ? 'selected' : '' ?>><?= e($m) ?></option>
+                    <option
+                        value="<?= e($m) ?>"
+                        <?= $datos['metodo'] === $m ? 'selected' : '' ?>
+                    >
+                        <?= e($m) ?>
+                    </option>
                 <?php endforeach; ?>
             </select>
 
             <label>Fecha</label>
-            <input type="date" name="fecha" value="<?= e($datos['fecha']) ?>" required>
+            <input
+                type="date"
+                name="fecha"
+                value="<?= e($datos['fecha']) ?>"
+                required
+            >
 
-            <div style="margin-top: 1.5rem; display:flex; gap:0.5rem;">
-                <button type="submit" class="btn">Guardar Pago</button>
-                <a href="/cruds/pagos/listar.php" class="btn btn-sec">Cancelar</a>
+            <div style="margin-top:1.5rem;display:flex;gap:0.5rem;">
+                <button
+                    type="submit"
+                    class="btn"
+                    <?= !$resultadoPagos['ok'] ? 'disabled' : '' ?>
+                >
+                    Guardar Pago
+                </button>
+
+                <a href="/cruds/pagos/listar.php" class="btn btn-sec">
+                    Cancelar
+                </a>
             </div>
         </form>
-    </div></div>
-    <script>
-        (function () {
-            const sel = document.getElementById('alquiler_id');
-            const monto = document.getElementById('monto');
-            const autocompletar = () => {
-                const opt = sel.options[sel.selectedIndex];
-                if (opt && opt.dataset.saldo && parseFloat(opt.dataset.saldo) > 0 && !monto.value) {
-                    monto.value = parseFloat(opt.dataset.saldo).toFixed(2);
-                }
-            };
-            sel.addEventListener('change', () => {
-                const opt = sel.options[sel.selectedIndex];
-                if (opt && opt.dataset.saldo && parseFloat(opt.dataset.saldo) > 0) {
-                    monto.value = parseFloat(opt.dataset.saldo).toFixed(2);
-                }
-            });
-            autocompletar();
-        })();
-    </script>
-</body>
-</html>
+    </div>
+</div>
+
+<script>
+(function () {
+    const select = document.getElementById('alquiler_id');
+    const monto = document.getElementById('monto');
+
+    select.addEventListener('change', function () {
+        const opcion = select.options[select.selectedIndex];
+
+        if (!opcion || !opcion.value) {
+            monto.value = '';
+            return;
+        }
+
+        const saldo = parseFloat(opcion.dataset.saldo || '0');
+
+        monto.value = saldo > 0 ? saldo.toFixed(2) : '';
+    });
+})();
+</script>
+
+<?php require_once __DIR__ . '/../../vistas/footer.php'; ?>

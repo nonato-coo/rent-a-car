@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 require_once __DIR__ . '/../../config.php';
 require_once __DIR__ . '/../../src/Auth.php';
 require_once __DIR__ . '/../../src/Recursos.php';
@@ -6,69 +8,107 @@ require_once __DIR__ . '/../../src/Helpers.php';
 
 Auth::requerirLogin();
 
-$id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+$id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
 if ($id <= 0) {
-    header('Location: /cruds/clientes/listar.php?err=' . urlencode('ID de cliente no válido.'));
+    header('Location: /cruds/clientes/listar.php?err=' . urlencode('ID de cliente inválido.'));
     exit;
 }
 
-$servicio = new Recursos('/clientes');
+$servicioClientes = new Recursos('/clientes');
 $error = '';
+$cliente = null;
+
+try {
+    $data = $servicioClientes->obtenerPorId($id);
+    if (is_array($data) && isset($data['cliente']) && is_array($data['cliente'])) {
+        $cliente = $data['cliente'];
+    } elseif (is_array($data) && isset($data['id'])) {
+        $cliente = $data;
+    } else {
+        $todos = $servicioClientes->listar();
+        $lista = is_array($todos['clientes'] ?? null) ? $todos['clientes'] : (is_array($todos) ? $todos : []);
+        $hallados = array_values(array_filter($lista, fn($item): bool => is_array($item) && (int) ($item['id'] ?? 0) === $id));
+        $cliente = $hallados[0] ?? null;
+    }
+} catch (Throwable $e) {
+    $error = $e->getMessage();
+}
+
+if ($cliente === null && $error === '') {
+    header('Location: /cruds/clientes/listar.php?err=' . urlencode('Cliente no encontrado.'));
+    exit;
+}
+
+$nombre    = trim((string) ($_POST['nombre'] ?? $cliente['nombre'] ?? $cliente['nombre_completo'] ?? ''));
+$correo    = trim((string) ($_POST['correo'] ?? $cliente['correo'] ?? $cliente['email'] ?? ''));
+$telefono  = trim((string) ($_POST['telefono'] ?? $cliente['telefono'] ?? ''));
+$direccion = trim((string) ($_POST['direccion'] ?? $cliente['direccion'] ?? ''));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $datos = [
-        'nombre'    => trim($_POST['nombre'] ?? ''),
-        'email'     => trim($_POST['email'] ?? ''),
-        'telefono'  => trim($_POST['telefono'] ?? ''),
-        'direccion' => trim($_POST['direccion'] ?? ''),
-    ];
-    $res = $servicio->actualizar($id, $datos);
-    if ($res['ok']) {
-        header('Location: /cruds/clientes/listar.php?msg=' . urlencode('Cliente actualizado correctamente.'));
-        exit;
-    }
-    $error = extraerErrorApi($res['data'], 'Error al actualizar cliente (' . $res['status'] . ').');
-} else {
-    $lista = $servicio->listar();
-    $encontrados = $servicio->filtrar($lista, fn(array $c): bool => (int)($c['id'] ?? 0) === $id);
-    $datos = $encontrados[0] ?? null;
-    if (!$datos) {
-        header('Location: /cruds/clientes/listar.php?err=' . urlencode('No se encontró el cliente #' . $id));
-        exit;
+    if ($nombre === '') {
+        $error = 'El nombre del cliente es obligatorio.';
+    } elseif ($correo === '' || !filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+        $error = 'Ingresa un correo electrónico válido.';
+    } else {
+        try {
+            $servicioClientes->actualizar($id, [
+                'nombre'    => $nombre,
+                'correo'    => $correo,
+                'telefono'  => $telefono,
+                'direccion' => $direccion,
+            ]);
+            header('Location: /cruds/clientes/listar.php?msg=' . urlencode('Cliente actualizado correctamente.'));
+            exit;
+        } catch (Throwable $e) {
+            $error = $e->getMessage();
+        }
     }
 }
+
+$tituloPagina = 'Editar Cliente — Rent a Car';
+require_once __DIR__ . '/../../vistas/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Editar Cliente #<?= e($id) ?> — Rent a Car</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1e293b; }
-        .container { max-width: 600px; margin: 2rem auto; padding: 0 1rem; }
-        .card { background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        label { display: block; font-weight: bold; margin-top: 1rem; margin-bottom: 0.3rem; }
-        input { width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; }
-        .btn { padding: 0.6rem 1.2rem; background: #d97706; color: #fff; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-size: 0.95rem; display: inline-block; }
-        .btn-sec { background: #64748b; }
-        .alert-err { background: #fee2e2; color: #b91c1c; padding: 0.8rem; border-radius: 4px; margin-bottom: 1rem; }
-    </style>
-</head>
-<body>
-    <div class="container"><div class="card">
-        <h2 style="margin-top:0;">Editar Cliente #<?= e($id) ?></h2>
-        <?php if ($error !== ''): ?><div class="alert-err"><?= e($error) ?></div><?php endif; ?>
+
+<div class="container-sm">
+    <div class="card">
+        <div class="header-row" style="margin-bottom:1rem;">
+            <h2 style="margin:0;">Editar Cliente #<?= e($id) ?></h2>
+            <a href="/cruds/clientes/listar.php" class="btn btn-sec btn-sm">Volver</a>
+        </div>
+
+        <?php if ($error !== ''): ?>
+            <div class="alert-err"><?= e($error) ?></div>
+        <?php endif; ?>
+
         <form method="POST" action="/cruds/clientes/editar.php?id=<?= e($id) ?>">
             <input type="hidden" name="id" value="<?= e($id) ?>">
-            <label>Nombre completo</label><input type="text" name="nombre" value="<?= e($datos['nombre'] ?? '') ?>" required>
-            <label>Correo electrónico</label><input type="email" name="email" value="<?= e($datos['email'] ?? '') ?>" required>
-            <label>Teléfono</label><input type="text" name="telefono" value="<?= e($datos['telefono'] ?? '') ?>" required>
-            <label>Dirección</label><input type="text" name="direccion" value="<?= e($datos['direccion'] ?? '') ?>" required>
-            <div style="margin-top: 1.5rem; display:flex; gap:0.5rem;">
+
+            <div style="margin-bottom:0.85rem;">
+                <label for="nombre">Nombre completo</label>
+                <input type="text" id="nombre" name="nombre" value="<?= e($nombre) ?>" required>
+            </div>
+
+            <div style="margin-bottom:0.85rem;">
+                <label for="correo">Correo electrónico</label>
+                <input type="email" id="correo" name="correo" value="<?= e($correo) ?>" required>
+            </div>
+
+            <div style="margin-bottom:0.85rem;">
+                <label for="telefono">Teléfono</label>
+                <input type="text" id="telefono" name="telefono" value="<?= e($telefono) ?>">
+            </div>
+
+            <div style="margin-bottom:1rem;">
+                <label for="direccion">Dirección</label>
+                <input type="text" id="direccion" name="direccion" value="<?= e($direccion) ?>">
+            </div>
+
+            <div style="display:flex; gap:0.5rem;">
                 <button type="submit" class="btn">Guardar Cambios</button>
                 <a href="/cruds/clientes/listar.php" class="btn btn-sec">Cancelar</a>
             </div>
         </form>
-    </div></div>
-</body>
-</html>
+    </div>
+</div>
+
+<?php require_once __DIR__ . '/../../vistas/footer.php'; ?>

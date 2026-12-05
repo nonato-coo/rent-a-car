@@ -1,15 +1,15 @@
-"""factura.py"""
+"""Define las clases 'DetalleFactura' y 'Factura', heredan de 'Entidad'."""
 
 from functools import reduce
 from domain.entidad import Entidad
+
+
 class DetalleFactura(Entidad):
     """Representa un concepto individual incluido en una factura."""
 
     def __init__(self, descripcion: str, cantidad: int,
                  precio_unitario: float, id_detalle_factura: int = None):
-        """Inicializa un detalle de factura y calcula su subtotal
-        según la cantidad y el precio unitario.
-        """
+        """Inicializa un detalle de factura y calcula su subtotal."""
         super().__init__(id_detalle_factura)
         self.descripcion = descripcion
         self.cantidad = cantidad
@@ -26,18 +26,14 @@ class DetalleFactura(Entidad):
             "subtotal": self.subtotal
         }
 
+
 class Factura(Entidad):
     """Representa una factura y administra sus detalles y cálculos monetarios."""
 
     def __init__(self, alquiler_id: int, cliente_id: int,
                  fecha: str, detalles: list[DetalleFactura] = None,
                  impuesto_tasa: float = 0.13, id_factura: int = None):
-        """Inicializa una factura con los datos del alquiler, cliente,
-        fecha de emisión, detalles e impuesto aplicable.
-
-        Si no se proporcionan detalles, se inicializa una lista vacía.
-        Al finalizar la inicialización, calcula los importes de la factura.
-        """
+        """Inicializa una factura con los datos del alquiler y del cliente."""
         super().__init__(id_factura)
         self.alquiler_id = alquiler_id
         self.cliente_id = cliente_id
@@ -50,12 +46,7 @@ class Factura(Entidad):
         self.calcular_totales()
 
     def calcular_totales(self) -> None:
-        """Calcula y actualiza los importes generales de la factura.
-
-        Suma los subtotales de todos los detalles para obtener el subtotal
-        general, calcula el impuesto correspondiente y determina el total
-        final a pagar.
-        """
+        """Calcula y actualiza los importes generales de la factura."""
         self.subtotal = reduce(
             lambda acc, detalle: acc + detalle.subtotal,
             self.detalles,
@@ -65,11 +56,7 @@ class Factura(Entidad):
         self.total = self.subtotal + self.impuesto
 
     def to_dict(self) -> dict:
-        """Convierte los atributos de la factura en un diccionario.
-
-        Incluye los importes calculados y una lista con los detalles
-        convertidos individualmente en diccionarios.
-        """
+        """Convierte los atributos de la factura en un diccionario."""
         return {
             "id": self.id,
             "numero": f"FAC-{self.id:06d}" if self.id else None,

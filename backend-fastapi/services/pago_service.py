@@ -33,7 +33,7 @@ class ServicioPagos:
     def crear(self, data) -> dict:
         self._verificar_alquiler(data.alquiler_id)
         pago = Pago(alquiler_id=data.alquiler_id, monto=data.monto,
-                    fecha=data.fecha, metodo=data.metodo)  # ValueError si el monto es inválido
+                    fecha=data.fecha, metodo=data.metodo)
         pago.id = self.pago_repo.crear(pago)
         return pago.to_dict()
 

@@ -1,8 +1,4 @@
-"""Define la clase 'ServicioFacturas'.
-
-Contiene las reglas del CRUD de facturas; el router solo traduce HTTP.
-Subtotal, impuesto y total los calcula el dominio a partir de los detalles.
-"""
+"""Define la clase 'ServicioFacturas'."""
 
 from core.excepciones import NoEncontradoError
 from domain.factura import Factura, DetalleFactura
