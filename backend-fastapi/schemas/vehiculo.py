@@ -10,6 +10,7 @@ class VehiculoCreate(BaseModel):
     """Define los datos necesarios para registrar un nuevo vehículo.
 
     Attributes:
+        placa (Optional[str]): Placa única. Si no se envía, se genera una 'LOT-xxxxxxxx'.
         marca (str): Marca del vehículo.
         modelo (str): Modelo del vehículo.
         anio (int): Año de fabricación.
@@ -19,6 +20,7 @@ class VehiculoCreate(BaseModel):
         habilitado (int): 1 si se puede alquilar, 0 si no. Por defecto, 1.
     """
 
+    placa: Optional[str] = None
     marca: str
     modelo: str
     anio: int
@@ -33,6 +35,7 @@ class VehiculoUpdate(BaseModel):
     El stock no se modifica aquí: aumenta mediante el registro de compras.
 
     Attributes:
+        placa (Optional[str]): Nueva placa (debe ser única).
         marca (Optional[str]): Nueva marca.
         modelo (Optional[str]): Nuevo modelo.
         anio (Optional[int]): Nuevo año de fabricación.
@@ -41,6 +44,7 @@ class VehiculoUpdate(BaseModel):
         habilitado (Optional[int]): 1 para habilitar, 0 para deshabilitar.
     """
 
+    placa: Optional[str] = None
     marca: Optional[str] = None
     modelo: Optional[str] = None
     anio: Optional[int] = None

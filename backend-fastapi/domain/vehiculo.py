@@ -4,7 +4,7 @@ from domain.entidad import Entidad
 class Vehiculo(Entidad):
     """Representa un vehículo y sus características dentro del sistema de alquiler."""
 
-    def __init__(self, marca: str, modelo: str, anio: int, categoria: str,
+    def __init__(self, marca: str, modelo: str, placa: str, anio: int, categoria: str,
                  precio_por_dia: float, stock_total: int = 0,
                  habilitado: int = 1, id_vehiculo: int = None):
         """Inicializa un vehículo con sus datos de identificación, características,
@@ -13,6 +13,7 @@ class Vehiculo(Entidad):
         super().__init__(id_vehiculo)
         self.marca = marca
         self.modelo = modelo
+        self.placa = placa
         self.anio = anio
         self.categoria = categoria
         self.precio_por_dia = precio_por_dia
@@ -53,6 +54,7 @@ class Vehiculo(Entidad):
         """
         return {
             "id": self.id,
+            "placa": self.placa,
             "marca": self.marca,
             "modelo": self.modelo,
             "anio": self.anio,

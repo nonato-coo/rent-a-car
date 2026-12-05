@@ -5,6 +5,7 @@ Métodos:
     crear(vehiculo: Vehiculo) -> int
     listar_todos() -> list[Vehiculo]
     obtener_por_id(vehiculo_id: int) -> Vehiculo | None
+    buscar_por_placa(placa: str) -> Vehiculo | None
     actualizar(vehiculo: Vehiculo) -> None
     actualizar_stock(vehiculo_id: int, nuevo_stock: int) -> None
     eliminar(vehiculo_id: int) -> None
@@ -21,6 +22,7 @@ class VehiculoRepository:
 
         return Vehiculo(
             id_vehiculo = row["id"],
+            placa = row["placa"],
             marca = row["marca"],
             modelo = row["modelo"],
             anio = row["anio"],
@@ -37,9 +39,9 @@ class VehiculoRepository:
         cursor = conexion.cursor()
 
         cursor.execute("""
-            INSERT INTO vehiculos (marca, modelo, anio, categoria, precio_por_dia, stock_total, habilitado)
-            VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (vehiculo.marca, vehiculo.modelo, vehiculo.anio,
+            INSERT INTO vehiculos (placa, marca, modelo, anio, categoria, precio_por_dia, stock_total, habilitado)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (vehiculo.placa, vehiculo.marca, vehiculo.modelo, vehiculo.anio,
             vehiculo.categoria, vehiculo.precio_por_dia,
             vehiculo.stock_total, vehiculo.habilitado)
         )
@@ -74,6 +76,19 @@ class VehiculoRepository:
         conexion.close()
         return self._mapear(fila) if fila else None
 
+    def buscar_por_placa(self, placa: str) -> Vehiculo | None:
+        """Busca un vehículo por su placa, o None si no existe."""
+
+        conexion = obtener_conexion()
+
+        fila = conexion.execute(
+            "SELECT * FROM vehiculos WHERE placa = ?",
+            (placa,)
+        ).fetchone()
+
+        conexion.close()
+        return self._mapear(fila) if fila else None
+
     def actualizar(self, vehiculo: Vehiculo) -> None:
         """Actualiza los datos de un vehículo existente."""
 
@@ -81,10 +96,10 @@ class VehiculoRepository:
 
         conexion.execute("""
             UPDATE vehiculos
-            SET marca = ?, modelo = ?, anio = ?, categoria = ?,
+            SET placa = ?, marca = ?, modelo = ?, anio = ?, categoria = ?,
                 precio_por_dia = ?, stock_total = ?, habilitado = ?
             WHERE id = ?""",
-            (vehiculo.marca, vehiculo.modelo, vehiculo.anio, vehiculo.categoria,
+            (vehiculo.placa, vehiculo.marca, vehiculo.modelo, vehiculo.anio, vehiculo.categoria,
             vehiculo.precio_por_dia, vehiculo.stock_total, vehiculo.habilitado,
             vehiculo.id))
 

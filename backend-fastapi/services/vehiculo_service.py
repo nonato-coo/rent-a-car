@@ -1,5 +1,6 @@
 """Define la clase 'ServicioVehiculos'."""
 
+import uuid
 from typing import Optional
 
 from core.excepciones import NoEncontradoError
@@ -25,6 +26,16 @@ class ServicioVehiculos:
         datos["disponibles"] = self.inventario_service.calcular_disponibles(vehiculo.id)
         return datos
 
+    @staticmethod
+    def _normalizar_placa(placa: Optional[str]) -> Optional[str]:
+        placa = (placa or "").strip().upper()
+        return placa or None
+
+    def _validar_placa_libre(self, placa: str, vehiculo_id: Optional[int] = None) -> None:
+        existente = self.vehiculo_repo.buscar_por_placa(placa)
+        if existente and existente.id != vehiculo_id:
+            raise ValueError(f"La placa {placa} ya está registrada en otro vehículo")
+
     def _obtener(self, vehiculo_id: int) -> Vehiculo:
         vehiculo = self.vehiculo_repo.obtener_por_id(vehiculo_id)
         if not vehiculo:
@@ -46,7 +57,9 @@ class ServicioVehiculos:
         return self._a_dict(self._obtener(vehiculo_id))
 
     def crear(self, data) -> dict:
-        vehiculo = Vehiculo(marca=data.marca, modelo=data.modelo, anio=data.anio,
+        placa = self._normalizar_placa(data.placa) or f"LOT-{uuid.uuid4().hex[:8].upper()}"
+        self._validar_placa_libre(placa)
+        vehiculo = Vehiculo(marca=data.marca, modelo=data.modelo, placa=placa, anio=data.anio,
                             categoria=data.categoria, precio_por_dia=data.precio_por_dia,
                             stock_total=data.stock_total, habilitado=data.habilitado)
         vehiculo.id = self.vehiculo_repo.crear(vehiculo)
@@ -54,8 +67,12 @@ class ServicioVehiculos:
 
     def actualizar(self, vehiculo_id: int, data) -> dict:
         actual = self._obtener(vehiculo_id)
+        placa = self._normalizar_placa(data.placa) or actual.placa
+        if placa != actual.placa:
+            self._validar_placa_libre(placa, vehiculo_id)
         editado = Vehiculo(
             id_vehiculo=vehiculo_id,
+            placa=placa,
             marca=data.marca if data.marca is not None else actual.marca,
             modelo=data.modelo if data.modelo is not None else actual.modelo,
             anio=data.anio if data.anio is not None else actual.anio,

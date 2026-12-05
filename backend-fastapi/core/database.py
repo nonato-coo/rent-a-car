@@ -47,6 +47,7 @@ def inicializar_base_de_datos():
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS vehiculos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        placa TEXT NOT NULL UNIQUE,
         marca TEXT NOT NULL,
         modelo TEXT NOT NULL,
         anio INTEGER NOT NULL,
@@ -135,6 +136,15 @@ def inicializar_base_de_datos():
         FOREIGN KEY (vehiculo_id) REFERENCES vehiculos(id)
     )
     """)
+
+    # Migración: bases de datos creadas antes de existir la columna 'placa'.
+    # SQLite no permite agregar una columna NOT NULL UNIQUE a una tabla con datos,
+    # así que se agrega nullable, se rellena con 'LOT-<id>' y se crea el índice único.
+    columnas = [fila["name"] for fila in cursor.execute("PRAGMA table_info(vehiculos)").fetchall()]
+    if "placa" not in columnas:
+        cursor.execute("ALTER TABLE vehiculos ADD COLUMN placa TEXT")
+        cursor.execute("UPDATE vehiculos SET placa = 'LOT-' || id WHERE placa IS NULL")
+        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_vehiculos_placa ON vehiculos(placa)")
 
     conexion.commit()
     conexion.close()
