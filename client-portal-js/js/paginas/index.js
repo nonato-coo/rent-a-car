@@ -1,7 +1,7 @@
 // js/paginas/index.js
 import { api } from "../api.js";
 import { sesion } from "../auth.js";
-import { Vehiculo } from "../modelos/vehiculo.js";
+import { Vehiculo } from "../modelos/Vehiculo.js";
 import {
   aplicarFiltrosCatalogo,
   obtenerMarcasUnicas,

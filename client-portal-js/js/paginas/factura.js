@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { sesion } from "../auth.js";
 import { CONFIG } from "../config.js";
-import { Factura } from "../modelos/factura.js";
+import { Factura } from "../modelos/Factura.js";
 import { renderizarFilasFactura } from "../utils/funcional.js";
 
 if (!sesion.requerirAutenticacion("login.html")) {
