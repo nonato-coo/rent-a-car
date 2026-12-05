@@ -1,4 +1,5 @@
 // js/paginas/historial.js
+
 import { api } from "../api.js";
 import { sesion } from "../auth.js";
 import { CONFIG } from "../config.js";
@@ -28,6 +29,7 @@ function resolverMetodoPago(alquiler, facturaGuardada) {
   const candidato =
     alquiler.metodo_pago ||
     alquiler.metodoPago ||
+    alquiler.pago?.metodo ||
     alquiler.pago?.metodo_pago ||
     alquiler.factura?.metodo_pago ||
     (facturaGuardada &&
@@ -37,15 +39,11 @@ function resolverMetodoPago(alquiler, facturaGuardada) {
       ? facturaGuardada.metodo_pago
       : null);
 
-  if (!candidato || String(candidato).trim().toLowerCase() === "simulado") {
-    return selectPagoDefault();
+  if (!candidato || !String(candidato).trim()) {
+    return "Sin pagos registrados";
   }
 
   return candidato;
-}
-
-function selectPagoDefault() {
-  return "Tarjeta de Crédito / Débito";
 }
 
 async function resolverTotal(alquiler, facturaGuardada) {
@@ -58,8 +56,11 @@ async function resolverTotal(alquiler, facturaGuardada) {
   ];
 
   const encontrado = directos.find(
-    (v) =>
-      v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v)),
+    (valor) =>
+      valor !== undefined &&
+      valor !== null &&
+      valor !== "" &&
+      Number.isFinite(Number(valor)),
   );
 
   if (encontrado !== undefined) {
@@ -76,10 +77,16 @@ async function resolverTotal(alquiler, facturaGuardada) {
     return Number(facturaGuardada.total);
   }
 
-  // Si el backend no incluye 'total' en el alquiler, lo calculamos con el vehículo y fechas
-  if (alquiler.vehiculo_id && alquiler.fecha_inicio && alquiler.fecha_fin) {
+  if (
+    alquiler.vehiculo_id &&
+    alquiler.fecha_inicio &&
+    alquiler.fecha_fin
+  ) {
     try {
-      const vehiculoData = await api.obtenerVehiculoPorId(alquiler.vehiculo_id);
+      const vehiculoData = await api.obtenerVehiculoPorId(
+        alquiler.vehiculo_id,
+      );
+
       const precioDia = Number(
         vehiculoData.precio_por_dia ??
           vehiculoData.precioPorDia ??
@@ -87,10 +94,12 @@ async function resolverTotal(alquiler, facturaGuardada) {
           vehiculoData.precio_dia ??
           0,
       );
+
       const dias = calcularDiasAlquiler(
         alquiler.fecha_inicio,
         alquiler.fecha_fin,
       );
+
       const detalles = [
         {
           descripcion: "Alquiler",
@@ -98,6 +107,7 @@ async function resolverTotal(alquiler, facturaGuardada) {
           precio_unitario: precioDia,
         },
       ];
+
       if (alquiler.seguro) {
         detalles.push({
           descripcion: "Seguro",
@@ -105,7 +115,12 @@ async function resolverTotal(alquiler, facturaGuardada) {
           precio_unitario: 10,
         });
       }
-      const resumen = calcularResumenCostos(detalles, CONFIG.IMPUESTO_TASA);
+
+      const resumen = calcularResumenCostos(
+        detalles,
+        CONFIG.IMPUESTO_TASA,
+      );
+
       if (Number.isFinite(Number(resumen?.total))) {
         return Number(resumen.total);
       }
@@ -120,7 +135,11 @@ async function resolverTotal(alquiler, facturaGuardada) {
 const formatearTotal = (total) => {
   const valor = Number(total);
 
-  if (total === null || total === undefined || !Number.isFinite(valor)) {
+  if (
+    total === null ||
+    total === undefined ||
+    !Number.isFinite(valor)
+  ) {
     return "Pendiente";
   }
 
@@ -150,7 +169,8 @@ const renderizarFilasHistorial = (filasEnriquecidas) =>
 
         <td class="text-center">
           <span class="badge ${
-            a.estado === "cancelado" || a.estado === "Cancelado"
+            a.estado === "cancelado" ||
+            a.estado === "Cancelado"
               ? "bg-danger"
               : "bg-success"
           }">
@@ -166,15 +186,22 @@ async function cargarHistorial() {
   const usuario = sesion.obtenerUsuario();
   const clienteId = usuario.cliente_id || usuario.id;
 
-  subtituloCliente.textContent = `Cliente: ${usuario.nombre || usuario.email}`;
+  subtituloCliente.textContent =
+    `Cliente: ${usuario.nombre || usuario.email}`;
 
   try {
     const respuesta = await api.obtenerAlquileresCliente(clienteId);
+
     const alquileres = Array.isArray(respuesta)
       ? respuesta
-      : respuesta?.alquileres || respuesta?.reservas || respuesta?.data || [];
+      : respuesta?.alquileres ||
+        respuesta?.reservas ||
+        respuesta?.data ||
+        [];
 
-    const listaOrdenada = [...alquileres].sort((a, b) => b.id - a.id);
+    const listaOrdenada = [...alquileres].sort(
+      (a, b) => b.id - a.id,
+    );
 
     if (listaOrdenada.length === 0) {
       tablaHistorial.innerHTML = `
@@ -191,15 +218,24 @@ async function cargarHistorial() {
     }
 
     const facturaGuardada = obtenerFacturaGuardada();
+
     const filasEnriquecidas = await Promise.all(
       listaOrdenada.map(async (alquiler) => ({
         alquiler,
-        metodoPagoResuelto: resolverMetodoPago(alquiler, facturaGuardada),
-        totalResuelto: await resolverTotal(alquiler, facturaGuardada),
+        metodoPagoResuelto: resolverMetodoPago(
+          alquiler,
+          facturaGuardada,
+        ),
+        totalResuelto: await resolverTotal(
+          alquiler,
+          facturaGuardada,
+        ),
       })),
     );
 
-    tablaHistorial.innerHTML = renderizarFilasHistorial(filasEnriquecidas);
+    tablaHistorial.innerHTML =
+      renderizarFilasHistorial(filasEnriquecidas);
+
   } catch (error) {
     tablaHistorial.innerHTML = `
       <tr>

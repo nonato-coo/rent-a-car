@@ -5,19 +5,18 @@ from pydantic import BaseModel
 
 
 class ReservaCreate(BaseModel):
-    """Define los datos necesarios para crear una reserva o alquiler."""
+    """Define los datos necesarios para crear una reserva."""
 
     cliente_id: int
     vehiculo_id: int
     fecha_inicio: str
     fecha_fin: str
-    metodo_pago: str = "Tarjeta Simulada"
     seguro: bool = False
     cantidad: int = 1
 
 
 class AlquilerUpdate(BaseModel):
-    """Define los campos que pueden modificarse de un alquiler existente."""
+    """Define los campos que pueden modificarse."""
 
     cliente_id: Optional[int] = None
     vehiculo_id: Optional[int] = None
@@ -27,6 +26,6 @@ class AlquilerUpdate(BaseModel):
 
 
 class EstadoAlquilerUpdate(BaseModel):
-    """Define el nuevo estado que se asignará a un alquiler."""
+    """Define el nuevo estado de un alquiler."""
 
     estado: str

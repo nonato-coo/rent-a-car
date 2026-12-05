@@ -75,7 +75,6 @@ $datos = [
     'cantidad'         => '1',
     'fecha_inicio'     => date('Y-m-d'),
     'fecha_fin'        => date('Y-m-d', strtotime('+1 day')),
-    'metodo_pago'      => 'efectivo',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -84,7 +83,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $cantidadRaw     = trim((string) ($_POST['cantidad'] ?? '1'));
     $fechaInicio     = trim((string) ($_POST['fecha_inicio'] ?? ''));
     $fechaFin        = trim((string) ($_POST['fecha_fin'] ?? ''));
-    $metodoPago      = trim((string) ($_POST['metodo_pago'] ?? 'efectivo'));
 
     $cantidad = filter_var($cantidadRaw, FILTER_VALIDATE_INT);
     if ($cantidad === false || $cantidad <= 0) {
@@ -167,7 +165,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'cantidad'         => (string) $cantidad,
         'fecha_inicio'     => $fechaInicio,
         'fecha_fin'        => $fechaFin,
-        'metodo_pago'      => $metodoPago,
     ];
 
     if ($error === '') {
@@ -183,7 +180,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'cantidad'     => $cantidad,
             'fecha_inicio' => $fechaInicio,
             'fecha_fin'    => $fechaFin,
-            'metodo_pago'  => $metodoPago,
             'total'        => $totalEstimado,
         ];
 
@@ -255,14 +251,6 @@ require_once __DIR__ . '/../../vistas/header.php';
 
             <label>Fecha de fin</label>
             <input type="date" name="fecha_fin" value="<?= e($datos['fecha_fin']) ?>" required>
-
-            <label>Método de pago preferido</label>
-            <select name="metodo_pago" required>
-                <option value="efectivo" <?= $datos['metodo_pago'] === 'efectivo' ? 'selected' : '' ?>>Efectivo</option>
-                <option value="tarjeta" <?= $datos['metodo_pago'] === 'tarjeta' ? 'selected' : '' ?>>Tarjeta</option>
-                <option value="transferencia" <?= $datos['metodo_pago'] === 'transferencia' ? 'selected' : '' ?>>Transferencia</option>
-            </select>
-            <small class="hint">Solo indica la preferencia del cliente; el pago real se registra en el módulo <strong>Pagos</strong>.</small>
 
             <div style="margin-top: 1.5rem; display:flex; gap:0.5rem;">
                 <button type="submit" class="btn">Guardar Alquiler</button>

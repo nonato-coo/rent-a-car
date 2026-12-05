@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { sesion } from "../auth.js";
 import { CONFIG } from "../config.js";
-import { Vehiculo } from "../modelos/vehiculo.js";
+import { Vehiculo } from "../modelos/Vehiculo.js";
 
 import {
   calcularDiasAlquiler,

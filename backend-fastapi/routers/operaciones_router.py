@@ -1,6 +1,7 @@
 """Define los endpoints de operaciones de negocio."""
 
 from fastapi import APIRouter, HTTPException
+
 from schemas.cotizacion import CotizacionRequest
 from schemas.alquiler import ReservaCreate
 from core.excepciones import NoEncontradoError
@@ -9,7 +10,9 @@ from domain.calculadora import CalculadoraCostos
 from repositories.vehiculo_repository import VehiculoRepository
 from services.reservas_service import ServicioReservas
 
+
 router = APIRouter(tags=["Operaciones"])
+
 vehiculo_repo = VehiculoRepository()
 reservas_service = ServicioReservas()
 
@@ -47,7 +50,9 @@ def cotizar_alquiler(req: CotizacionRequest) -> dict:
         dias
     )
 
-    cotizacion["vehiculo"] = f"{vehiculo.marca} {vehiculo.modelo}"
+    cotizacion["vehiculo"] = (
+        f"{vehiculo.marca} {vehiculo.modelo}"
+    )
 
     return cotizacion
 
@@ -60,8 +65,8 @@ def crear_reserva(reserva: ReservaCreate) -> dict:
             reserva.vehiculo_id,
             reserva.fecha_inicio,
             reserva.fecha_fin,
-            reserva.metodo_pago,
-            reserva.seguro
+            reserva.seguro,
+            reserva.cantidad
         )
 
     except NoEncontradoError as e:
