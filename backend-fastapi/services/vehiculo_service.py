@@ -79,7 +79,7 @@ class ServicioVehiculos:
             categoria=data.categoria if data.categoria is not None else actual.categoria,
             precio_por_dia=(data.precio_por_dia if data.precio_por_dia is not None
                             else actual.precio_por_dia),
-            stock_total=actual.stock_total,  # el stock solo cambia con compras
+            stock_total=actual.stock_total,
             habilitado=data.habilitado if data.habilitado is not None else actual.habilitado)
         self.vehiculo_repo.actualizar(editado)
         return self._a_dict(editado)

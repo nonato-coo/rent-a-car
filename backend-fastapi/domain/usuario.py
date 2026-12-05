@@ -1,18 +1,14 @@
-"""Define la clase 'Usuario', hereda de `Entidad`.
-
-Atributos: id (int) | nombre (str) | email (str) | rol (str, property) | password (str, property)
-Métodos: es_admin() | verificar_password(password: str) -> bool | to_dict() -> dict
-"""
+"""Define la clase 'Usuario', hereda de 'Entidad'."""
 
 from core.config import ROLES
 from domain.entidad import Entidad
+
 
 class Usuario(Entidad):
     """Representa un usuario del sistema con credenciales y rol asignado."""
 
     def __init__(self, nombre: str, email: str, password: str, rol: str, usuario_id: int = None):
         """Inicializa una nueva instancia de usuario validando su rol."""
-
         super().__init__(usuario_id)
 
         if rol not in ROLES:

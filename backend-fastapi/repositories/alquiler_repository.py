@@ -1,26 +1,14 @@
-"""Define la clase 'AlquilerRepository'
-
-Métodos:
-    _mapear(row) -> Alquiler
-    crear(alquiler: Alquiler) -> int
-    listar_todos() -> list[Alquiler]
-    obtener_por_id(alquiler_id: int) -> Alquiler | None
-    listar_por_cliente(cliente_id: int) -> list[Alquiler]
-    actualizar(alquiler: Alquiler) -> None
-    actualizar_estado(alquiler_id: int, estado: str) -> None
-    eliminar(alquiler_id: int) -> None
-    contar_alquileres_activos_vehiculo(vehiculo_id: int) -> int
-"""
+"""Define la clase 'AlquilerRepository'."""
 
 from core.database import obtener_conexion
 from domain.alquiler import Alquiler
+
 
 class AlquilerRepository:
     """Gestiona las operaciones de acceso a datos de los alquileres."""
 
     def _mapear(self, row) -> Alquiler:
         """Convierte una fila de la base de datos en un objeto Alquiler."""
-
         return Alquiler(
             id_alquiler = row["id"],
             cliente_id = row["cliente_id"],
@@ -32,7 +20,6 @@ class AlquilerRepository:
 
     def crear(self, alquiler: Alquiler) -> int:
         """Registra un nuevo alquiler y retorna su identificador."""
-
         conexion = obtener_conexion()
         cursor = conexion.cursor()
 
@@ -50,7 +37,6 @@ class AlquilerRepository:
 
     def listar_todos(self) -> list[Alquiler]:
         """Obtiene todos los alquileres registrados."""
-
         conexion = obtener_conexion()
 
         filas = conexion.execute(
@@ -62,7 +48,6 @@ class AlquilerRepository:
 
     def obtener_por_id(self, alquiler_id: int) -> Alquiler | None:
         """Busca un alquiler por su identificador, o None si no existe."""
-
         conexion = obtener_conexion()
 
         fila = conexion.execute(
@@ -75,7 +60,6 @@ class AlquilerRepository:
 
     def listar_por_cliente(self, cliente_id: int) -> list[Alquiler]:
         """Obtiene los alquileres realizados por un cliente."""
-
         conexion = obtener_conexion()
 
         filas = conexion.execute(
@@ -88,7 +72,6 @@ class AlquilerRepository:
 
     def actualizar(self, alquiler: Alquiler) -> None:
         """Actualiza los datos de un alquiler existente."""
-
         conexion = obtener_conexion()
 
         conexion.execute("""
@@ -103,7 +86,6 @@ class AlquilerRepository:
 
     def actualizar_estado(self, alquiler_id: int, estado: str) -> None:
         """Actualiza únicamente el estado de un alquiler."""
-
         conexion = obtener_conexion()
 
         conexion.execute(
@@ -115,7 +97,6 @@ class AlquilerRepository:
 
     def eliminar(self, alquiler_id: int) -> None:
         """Elimina un alquiler por su identificador."""
-
         conexion = obtener_conexion()
 
         conexion.execute(
@@ -127,12 +108,7 @@ class AlquilerRepository:
         conexion.close()
 
     def contar_alquileres_activos_vehiculo(self, vehiculo_id: int) -> int:
-        """Cuenta los alquileres reservados o activos de un vehículo.
-
-        Sirve para calcular cuántas unidades están comprometidas
-        y, con ello, la disponibilidad real del vehículo.
-        """
-
+        """Cuenta los alquileres reservados o activos de un vehículo."""
         conexion = obtener_conexion()
 
         resultado = conexion.execute("""
@@ -146,21 +122,7 @@ class AlquilerRepository:
 
     def contar_alquileres_solapados(self, vehiculo_id: int, fecha_inicio: str,
                                     fecha_fin: str, excluir_alquiler_id: int = None) -> int:
-        """Cuenta los alquileres reservados o activos que coinciden con un período.
-
-        Considera que dos alquileres se solapan cuando sus períodos se cruzan.
-        Los alquileres devueltos o cancelados no afectan la disponibilidad.
-
-        Args:
-            vehiculo_id (int): Identificador del vehículo.
-            fecha_inicio (str): Inicio del período solicitado (YYYY-MM-DD).
-            fecha_fin (str): Fin del período solicitado (YYYY-MM-DD).
-            excluir_alquiler_id (int): Alquiler que debe ignorarse, si corresponde.
-
-        Returns:
-            int: Cantidad de alquileres que se cruzan con el período solicitado.
-        """
-
+        """Cuenta los alquileres reservados o activos que coinciden con un período."""
         conexion = obtener_conexion()
 
         consulta = """

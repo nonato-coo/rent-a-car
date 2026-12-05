@@ -1,21 +1,11 @@
-"""Define los esquemas de compras.
-
-Clases: CompraCreate | CompraUpdate
-"""
+"""Define los esquemas de compras."""
 
 from typing import Optional
 from pydantic import BaseModel
 
-class CompraCreate(BaseModel):
-    """Define los datos para registrar una compra de vehículos.
 
-    Attributes:
-        vehiculo_id (int): Vehículo adquirido.
-        cantidad (int): Unidades compradas (debe ser mayor a 0).
-        costo_unitario (float): Costo de cada unidad.
-        proveedor (str): Proveedor. Por defecto, "Proveedor General".
-        fecha (Optional[str]): Fecha YYYY-MM-DD. Si se omite, se usa la fecha actual.
-    """
+class CompraCreate(BaseModel):
+    """Define los datos para registrar una compra de vehículos."""
 
     vehiculo_id: int
     cantidad: int
@@ -23,16 +13,9 @@ class CompraCreate(BaseModel):
     proveedor: str = "Proveedor General"
     fecha: Optional[str] = None
 
-class CompraUpdate(BaseModel):
-    """Define los campos que pueden modificarse de una compra existente.
 
-    Attributes:
-        vehiculo_id (Optional[int]): Nuevo vehículo.
-        cantidad (Optional[int]): Nueva cantidad.
-        costo_unitario (Optional[float]): Nuevo costo unitario.
-        proveedor (Optional[str]): Nuevo proveedor.
-        fecha (Optional[str]): Nueva fecha (YYYY-MM-DD).
-    """
+class CompraUpdate(BaseModel):
+    """Define los campos que pueden modificarse de una compra existente."""
 
     vehiculo_id: Optional[int] = None
     cantidad: Optional[int] = None

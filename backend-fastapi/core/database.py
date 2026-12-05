@@ -1,12 +1,12 @@
-"""database.py"""
+"""Define la conexión y la creación de tablas de la base de datos."""
 
 import sqlite3
 
 DB_NOMBRE = "rentacar.db"
 
+
 def obtener_conexion():
     """Retorna una conexión a la base de datos de SQLite con claves foráneas activadas."""
-
     conexion = sqlite3.connect(DB_NOMBRE)
 
     conexion.execute("PRAGMA foreign_keys = ON")
@@ -15,13 +15,12 @@ def obtener_conexion():
 
     return conexion
 
+
 def inicializar_base_de_datos():
     """Crea todas las tablas de la base de datos si no existen."""
-
     conexion = obtener_conexion()
     cursor = conexion.cursor()
 
-    # Tabla de Usuarios
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS usuarios (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -32,7 +31,6 @@ def inicializar_base_de_datos():
     )
     """)
 
-    # Tabla de Clientes
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS clientes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -43,7 +41,6 @@ def inicializar_base_de_datos():
     )
     """)
 
-    # Tabla de Vehículos
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS vehiculos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -58,7 +55,6 @@ def inicializar_base_de_datos():
     )
     """)
 
-    # Tabla de Compras
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS compras (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -71,7 +67,6 @@ def inicializar_base_de_datos():
     )
     """)
 
-    # Tabla de Alquileres
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS alquileres (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -85,7 +80,6 @@ def inicializar_base_de_datos():
     )
     """)
 
-    # Tabla de Pagos
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS pagos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -97,7 +91,6 @@ def inicializar_base_de_datos():
     )
     """)
 
-    # Tabla de Facturas
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS facturas (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -112,7 +105,6 @@ def inicializar_base_de_datos():
     )
     """)
 
-    # Tabla de Detalle de Factura
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS detalle_factura (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -125,7 +117,6 @@ def inicializar_base_de_datos():
     )
     """)
 
-    # Tabla de Mantenimientos
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS mantenimientos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -137,9 +128,6 @@ def inicializar_base_de_datos():
     )
     """)
 
-    # Migración: bases de datos creadas antes de existir la columna 'placa'.
-    # SQLite no permite agregar una columna NOT NULL UNIQUE a una tabla con datos,
-    # así que se agrega nullable, se rellena con 'LOT-<id>' y se crea el índice único.
     columnas = [fila["name"] for fila in cursor.execute("PRAGMA table_info(vehiculos)").fetchall()]
     if "placa" not in columnas:
         cursor.execute("ALTER TABLE vehiculos ADD COLUMN placa TEXT")

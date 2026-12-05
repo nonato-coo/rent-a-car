@@ -1,16 +1,15 @@
-"""seed.py"""
+"""Inserta los datos de prueba iniciales en la base de datos."""
 
 from core.database import obtener_conexion
 
+
 def ejecutar_seed():
     """Inserta datos de prueba iniciales en la base de datos."""
-
     conexion = obtener_conexion()
     cursor = conexion.cursor()
 
     print("Insertando datos iniciales (seed)...")
 
-    # 1. Crear usuarios de prueba (Admin y Cliente)
     usuarios = [
         ("Ana", "ana@rentacar.com", "admin123", "admin"),
         ("Juan", "juan@gmail.com", "cliente123", "cliente")
@@ -27,7 +26,6 @@ def ejecutar_seed():
         VALUES (1, 2, "555-1234", "Ciudad Principal, Av. Siempre Viva 123")
     """)
 
-    # 3. Crear vehículos de prueba
     vehiculos = [
         ("Toyota", "Corolla", 2023, "Sedán", 45.0, 5, 1, "HAA-1001"),
         ("Honda", "Civic", 2022, "Sedán", 50.0, 3, 1, "HAA-1002"),

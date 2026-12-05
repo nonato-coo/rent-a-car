@@ -1,10 +1,7 @@
-"""Define la clase 'cliente', hereda de 'Entidad'
-
-Atributos: id (int) | telefono (str) | direccion (str)
-Metodos: actualizar_contacto() | to_dict()
-"""
+"""Define la clase 'Cliente', hereda de 'Entidad'."""
 
 from domain.entidad import Entidad
+
 
 class Cliente(Entidad):
     """Representa un cliente con su informacion personal."""
@@ -17,7 +14,7 @@ class Cliente(Entidad):
         self.direccion = direccion
 
     def actualizar_contacto(self, telefono: str, direccion: str) -> None:
-        """Actualiza el telefono y la direccion del cliente"""
+        """Actualiza el telefono y la direccion del cliente."""
         self.telefono = telefono
         self.direccion = direccion
 

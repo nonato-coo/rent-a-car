@@ -1,25 +1,14 @@
-"""Define la clase 'VehiculoRepository'
-
-Métodos:
-    _mapear(row) -> Vehiculo
-    crear(vehiculo: Vehiculo) -> int
-    listar_todos() -> list[Vehiculo]
-    obtener_por_id(vehiculo_id: int) -> Vehiculo | None
-    buscar_por_placa(placa: str) -> Vehiculo | None
-    actualizar(vehiculo: Vehiculo) -> None
-    actualizar_stock(vehiculo_id: int, nuevo_stock: int) -> None
-    eliminar(vehiculo_id: int) -> None
-"""
+"""Define la clase 'VehiculoRepository'."""
 
 from core.database import obtener_conexion
 from domain.vehiculo import Vehiculo
+
 
 class VehiculoRepository:
     """Gestiona las operaciones de acceso a datos de los vehículos."""
 
     def _mapear(self, row) -> Vehiculo:
         """Convierte una fila de la base de datos en un objeto Vehiculo."""
-
         return Vehiculo(
             id_vehiculo = row["id"],
             placa = row["placa"],
@@ -34,7 +23,6 @@ class VehiculoRepository:
 
     def crear(self, vehiculo: Vehiculo) -> int:
         """Registra un nuevo vehículo y retorna su identificador."""
-
         conexion = obtener_conexion()
         cursor = conexion.cursor()
 
@@ -53,7 +41,6 @@ class VehiculoRepository:
 
     def listar_todos(self) -> list[Vehiculo]:
         """Obtiene todos los vehículos registrados."""
-
         conexion = obtener_conexion()
 
         filas = conexion.execute(
@@ -65,7 +52,6 @@ class VehiculoRepository:
 
     def obtener_por_id(self, vehiculo_id: int) -> Vehiculo | None:
         """Busca un vehículo por su identificador, o None si no existe."""
-
         conexion = obtener_conexion()
 
         fila = conexion.execute(
@@ -78,7 +64,6 @@ class VehiculoRepository:
 
     def buscar_por_placa(self, placa: str) -> Vehiculo | None:
         """Busca un vehículo por su placa, o None si no existe."""
-
         conexion = obtener_conexion()
 
         fila = conexion.execute(
@@ -91,7 +76,6 @@ class VehiculoRepository:
 
     def actualizar(self, vehiculo: Vehiculo) -> None:
         """Actualiza los datos de un vehículo existente."""
-
         conexion = obtener_conexion()
 
         conexion.execute("""
@@ -108,7 +92,6 @@ class VehiculoRepository:
 
     def actualizar_stock(self, vehiculo_id: int, nuevo_stock: int) -> None:
         """Actualiza la cantidad de unidades en inventario de un vehículo."""
-
         conexion = obtener_conexion()
 
         conexion.execute(
@@ -120,7 +103,6 @@ class VehiculoRepository:
 
     def eliminar(self, vehiculo_id: int) -> None:
         """Elimina un vehículo por su identificador."""
-
         conexion = obtener_conexion()
 
         conexion.execute(

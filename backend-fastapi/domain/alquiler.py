@@ -1,7 +1,8 @@
-"""alquiler.py"""
+"""Define la clase 'Alquiler', hereda de 'Entidad'."""
 
 from datetime import datetime
 from domain.entidad import Entidad
+
 
 class Alquiler(Entidad):
     """Representa un alquiler de vehículo y administra su información y estado."""
@@ -11,12 +12,7 @@ class Alquiler(Entidad):
     def __init__(self, cliente_id: int, vehiculo_id: int,
                  fecha_inicio: str, fecha_fin: str,
                  estado: str = "reservado", id_alquiler: int = None):
-        """Inicializa un alquiler con los datos del cliente, vehículo,
-        período de alquiler y estado correspondiente.
-
-        Si el estado proporcionado no es válido, se establece como
-        'reservado' por defecto.
-        """
+        """Inicializa un alquiler con los datos del cliente, vehículo y fechas."""
         super().__init__(id_alquiler)
         self.cliente_id = cliente_id
         self.vehiculo_id = vehiculo_id
@@ -30,19 +26,7 @@ class Alquiler(Entidad):
         return self._estado
 
     def calcular_dias(self) -> int:
-        """Calcula la duración del alquiler en días.
-
-        Utiliza intervalos semiabiertos [inicio, fin), incluyendo
-        la fecha inicial y excluyendo la fecha final.
-
-        Returns:
-            int: Cantidad de días del alquiler.
-
-        Raises:
-            ValueError: Si las fechas tienen un formato inválido
-                o la fecha final no es posterior a la inicial.
-        """
-
+        """Calcula la duración del alquiler en días."""
         formato = "%Y-%m-%d"
 
         try:
@@ -64,25 +48,14 @@ class Alquiler(Entidad):
         return dias
 
     def cambiar_estado(self, nuevo_estado: str) -> None:
-        """Actualiza el estado del alquiler si pertenece a los estados permitidos.
-
-        Argumentos:
-            nuevo_estado (str): Nuevo estado que se asignará al alquiler.
-
-        Raises:
-            ValueError: Si el estado proporcionado no está permitido.
-        """
+        """Actualiza el estado del alquiler si pertenece a los estados permitidos."""
         if nuevo_estado in self.ESTADOS_PERMITIDOS:
             self._estado = nuevo_estado
         else:
             raise ValueError(f"Estado no válido: {nuevo_estado}")
 
     def to_dict(self) -> dict:
-        """Convierte los atributos del alquiler en un diccionario.
-
-        Incluye el identificador del alquiler, los identificadores del cliente
-        y vehículo, las fechas del período y el estado actual.
-        """
+        """Convierte los atributos del alquiler en un diccionario."""
         return {
             "id": self.id,
             "cliente_id": self.cliente_id,

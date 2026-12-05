@@ -1,23 +1,14 @@
-"""Define la clase 'ClienteRepository'
-
-Métodos: 
-    _mapear(row) -> Usuario
-    crear(usuario: Usuario) -> int
-    listar_todos() -> list[Usuario]
-    obtener_por_id(usuario_id: int) -> Usuario | None
-    actualizar(usuario: Usuario) -> None
-    eliminar(usuario_id: int) -> None
-"""
+"""Define la clase 'ClienteRepository'."""
 
 from core.database import obtener_conexion
 from domain.cliente import Cliente
+
 
 class ClienteRepository:
     """Gestiona las operaciones de acceso a datos de los clientes."""
 
     def _mapear(self, row) -> Cliente:
         """Convierte una fila de la base de datos en un objeto Cliente."""
-
         return Cliente(
             cliente_id = row["id"],
             usuario_id = row["usuario_id"],
@@ -27,7 +18,6 @@ class ClienteRepository:
 
     def crear(self, cliente: Cliente) -> int:
         """Registra un nuevo cliente y retorna su identificador."""
-
         conexion = obtener_conexion()
         cursor = conexion.cursor()
 
@@ -42,7 +32,6 @@ class ClienteRepository:
 
     def listar_todos(self) -> list[Cliente]:
         """Obtiene todos los clientes registrados."""
-
         conexion = obtener_conexion()
 
         filas = conexion.execute(
@@ -54,7 +43,6 @@ class ClienteRepository:
 
     def obtener_por_id(self, cliente_id: int) -> Cliente | None:
         """Busca un cliente por su identificador, o None si no existe."""
-
         conexion = obtener_conexion()
 
         fila = conexion.execute(
@@ -67,7 +55,6 @@ class ClienteRepository:
 
     def obtener_por_usuario_id(self, usuario_id: int) -> Cliente | None:
         """Busca el cliente asociado a un usuario, o None si no existe."""
-
         conexion = obtener_conexion()
 
         fila = conexion.execute(
@@ -80,7 +67,6 @@ class ClienteRepository:
 
     def actualizar(self, cliente: Cliente) -> None:
         """Actualiza el teléfono y la dirección de un cliente existente."""
-
         conexion = obtener_conexion()
 
         conexion.execute(
@@ -93,7 +79,6 @@ class ClienteRepository:
 
     def eliminar(self, cliente_id: int) -> None:
         """Elimina un cliente por su identificador."""
-
         conexion = obtener_conexion()
 
         conexion.execute(

@@ -1,23 +1,14 @@
-"""Define la clase 'CompraRepository'
-
-Métodos:
-    _mapear(row) -> Compra
-    crear(compra: Compra) -> int
-    listar_todos() -> list[Compra]
-    obtener_por_id(compra_id: int) -> Compra | None
-    actualizar(compra: Compra) -> None
-    eliminar(compra_id: int) -> None
-"""
+"""Define la clase 'CompraRepository'."""
 
 from core.database import obtener_conexion
 from domain.compra import Compra
+
 
 class CompraRepository:
     """Gestiona las operaciones de acceso a datos de las compras."""
 
     def _mapear(self, row) -> Compra:
         """Convierte una fila de la base de datos en un objeto Compra."""
-
         return Compra(
             compra_id = row["id"],
             vehiculo_id = row["vehiculo_id"],
@@ -29,7 +20,6 @@ class CompraRepository:
 
     def crear(self, compra: Compra) -> int:
         """Registra una nueva compra y retorna su identificador."""
-
         conexion = obtener_conexion()
         cursor = conexion.cursor()
 
@@ -47,7 +37,6 @@ class CompraRepository:
 
     def listar_todos(self) -> list[Compra]:
         """Obtiene todas las compras registradas."""
-
         conexion = obtener_conexion()
 
         filas = conexion.execute(
@@ -59,7 +48,6 @@ class CompraRepository:
 
     def obtener_por_id(self, compra_id: int) -> Compra | None:
         """Busca una compra por su identificador, o None si no existe."""
-
         conexion = obtener_conexion()
 
         fila = conexion.execute(
@@ -72,7 +60,6 @@ class CompraRepository:
 
     def actualizar(self, compra: Compra) -> None:
         """Actualiza los datos de una compra existente."""
-
         conexion = obtener_conexion()
 
         conexion.execute(
@@ -85,7 +72,6 @@ class CompraRepository:
 
     def eliminar(self, compra_id: int) -> None:
         """Elimina una compra por su identificador."""
-
         conexion = obtener_conexion()
 
         conexion.execute(

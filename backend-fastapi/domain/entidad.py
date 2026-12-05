@@ -1,4 +1,6 @@
-"""entidad.py"""
+"""Define la clase 'Entidad'."""
+
+
 class Entidad:
     """Define la estructura base y los comportamientos comunes de las entidades del sistema."""
 
@@ -17,12 +19,5 @@ class Entidad:
         self._id = value
 
     def to_dict(self) -> dict:
-        """Convierte los atributos de la entidad en un diccionario.
-
-        Este método debe ser implementado por las clases hijas
-        según los atributos específicos de cada entidad.
-
-        Raises:
-            NotImplementedError: Si una clase hija no implementa este método.
-        """
+        """Convierte los atributos de la entidad en un diccionario."""
         raise NotImplementedError("Las clases hijas deben implementar to_dict()")
