@@ -30,8 +30,8 @@ Los diagramas del sistema se encuentran en la carpeta [`docs/`](docs/):
 
 Los manuales de usuarios se encuentran en la carpeta [`docs/`](docs/):
 
-- [Manual de clientes](docs/Manual de Usuario JS.pdf)
-- [Manual de administradores](docs/Manual de Usuario PHP.pdf)
+- [Manual de clientes](docs/Manual%20de%20Usuario%20JS.pdf)
+- [Manual de administradores](docs/Manual%20de%20Usuario%20PHP.pdf)
 
 ## Instalación y ejecución
 
