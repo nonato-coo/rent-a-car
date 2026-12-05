@@ -1,6 +1,8 @@
 <?php
 $titulo = $tituloPagina ?? 'Rent a Car · Admin';
-$adminNombre = $_SESSION['admin']['nombre'] ?? 'Administrador';
+$adminNombre = $_SESSION['usuario']['nombre']
+    ?? $_SESSION['usuario']['email']
+    ?? 'Administrador';
 ?>
 <!DOCTYPE html>
 <html lang="es">
