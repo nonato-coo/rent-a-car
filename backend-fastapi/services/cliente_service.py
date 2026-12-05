@@ -140,7 +140,18 @@ class ServicioClientes:
                 alquiler.id
             )
 
-            pago = pagos[0] if pagos else None
+            metodos = sorted({
+                pago.metodo
+                for pago in pagos
+                if pago.metodo
+            })
+
+            if not metodos:
+                metodo_pago = "No registrado"
+            elif len(metodos) == 1:
+                metodo_pago = metodos[0]
+            else:
+                metodo_pago = "Varios métodos"
 
             datos["factura_id"] = factura.id if factura else None
             datos["total"] = (
@@ -148,12 +159,7 @@ class ServicioClientes:
                 if factura
                 else None
             )
-
-            datos["metodo_pago"] = (
-                pago.metodo
-                if pago
-                else "No registrado"
-            )
+            datos["metodo_pago"] = metodo_pago
 
             resultado.append(datos)
 

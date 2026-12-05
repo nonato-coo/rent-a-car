@@ -9,6 +9,7 @@ from repositories.cliente_repository import ClienteRepository
 from repositories.alquiler_repository import AlquilerRepository
 from repositories.factura_repository import FacturaRepository
 from services.inventario_service import ServicioInventario
+from services.pago_service import ServicioPagos
 from core.excepciones import NoEncontradoError
 
 
@@ -28,6 +29,7 @@ class ServicioReservas:
         self.alquiler_repo = AlquilerRepository()
         self.factura_repo = FacturaRepository()
         self.inventario_service = ServicioInventario()
+        self.pago_service = ServicioPagos()
 
     def validar_fechas(self, fecha_inicio: str, fecha_fin: str) -> None:
         """Verifica el formato y el rango de las fechas."""
@@ -314,6 +316,9 @@ class ServicioReservas:
 
         self.alquiler_repo.actualizar(editado)
 
+        if cambios_facturacion:
+            self.pago_service.recalcular_estado(alquiler_id)
+
         return editado.to_dict()
 
     def eliminar_alquiler(self, alquiler_id: int) -> None:
@@ -322,14 +327,14 @@ class ServicioReservas:
         if not self.alquiler_repo.obtener_por_id(alquiler_id):
             raise NoEncontradoError("Alquiler no encontrado.")
 
-        for factura in self.factura_repo.listar_todos():
-            if factura.alquiler_id == alquiler_id:
-                self.factura_repo.eliminar(factura.id)
-
         from repositories.pago_repository import PagoRepository
         pago_repo = PagoRepository()
 
         for pago in pago_repo.listar_por_alquiler(alquiler_id):
             pago_repo.eliminar(pago.id)
+
+        for factura in self.factura_repo.listar_todos():
+            if factura.alquiler_id == alquiler_id:
+                self.factura_repo.eliminar(factura.id)
 
         self.alquiler_repo.eliminar(alquiler_id)
