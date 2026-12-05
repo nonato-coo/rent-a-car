@@ -21,7 +21,6 @@ $extraerLista = static function ($raw, string $clave): array {
 
 $recursosClientes = new Recursos('/clientes');
 $recursosVehiculos = new Recursos('/vehiculos');
-$recursosAlquileres = new Recursos('/alquileres');
 
 $clientes = $extraerLista($recursosClientes->listar(), 'clientes');
 $vehiculos = $extraerLista($recursosVehiculos->listar(), 'vehiculos');
@@ -42,7 +41,6 @@ $datos = [
     'vehiculo_id' => '',
     'fecha_inicio' => date('Y-m-d'),
     'fecha_fin' => date('Y-m-d', strtotime('+1 day')),
-    'metodo_pago' => 'efectivo',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -50,13 +48,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $vehiculoId = (int) ($_POST['vehiculo_id'] ?? 0);
     $fechaInicio = trim((string) ($_POST['fecha_inicio'] ?? ''));
     $fechaFin = trim((string) ($_POST['fecha_fin'] ?? ''));
-    $metodoPago = trim((string) ($_POST['metodo_pago'] ?? 'efectivo'));
 
     $clienteResueltoId = 0;
 
     // Resolver cliente por ID, correo o nombre.
     if ($clienteBusqueda === '') {
         $error = 'Debes escribir el nombre, correo o ID del cliente.';
+
     } elseif (ctype_digit($clienteBusqueda)) {
         $idCandidato = (int) $clienteBusqueda;
 
@@ -73,6 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $error = 'No se encontró un cliente con el ID #' . $idCandidato . '.';
         }
+
     } else {
         $needle = mb_strtolower($clienteBusqueda);
 
@@ -86,6 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (count($exactosEmail) === 1) {
             $clienteResueltoId = (int) $exactosEmail[0]['id'];
+
         } else {
             $coincidencias = array_values(
                 array_filter(
@@ -104,8 +104,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (count($coincidencias) === 1) {
                 $clienteResueltoId = (int) $coincidencias[0]['id'];
+
             } elseif (count($coincidencias) > 1) {
                 $error = 'Hay varios clientes que coinciden. Escribe su correo o ID exacto.';
+
             } else {
                 $error = 'No se encontró ningún cliente con "' . $clienteBusqueda . '".';
             }
@@ -144,30 +146,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'vehiculo_id' => $vehiculoId > 0 ? (string) $vehiculoId : '',
         'fecha_inicio' => $fechaInicio,
         'fecha_fin' => $fechaFin,
-        'metodo_pago' => $metodoPago,
     ];
 
-    // Enviar la reserva a FastAPI.
+    // Enviar el alquiler a FastAPI.
     if ($error === '') {
         $payload = [
             'cliente_id' => $clienteResueltoId,
             'vehiculo_id' => $vehiculoId,
             'fecha_inicio' => $fechaInicio,
             'fecha_fin' => $fechaFin,
-            'metodo_pago' => $metodoPago,
             'seguro' => false,
         ];
 
         $res = ApiClient::post('/alquileres', $payload);
 
-        if (!$res['ok'] && in_array((int) ($res['status'] ?? 0), [404, 405], true)) {
+        if (
+            !$res['ok'] &&
+            in_array((int) ($res['status'] ?? 0), [404, 405], true)
+        ) {
             $res = ApiClient::post('/reservas', $payload);
         }
 
         if ($res['ok']) {
             header(
                 'Location: /cruds/alquileres/listar.php?msg=' .
-                urlencode('Alquiler, factura y pago registrados correctamente.')
+                urlencode('Alquiler y factura registrados correctamente. El pago queda pendiente.')
             );
             exit;
         }
@@ -192,6 +195,7 @@ require_once __DIR__ . '/../../vistas/header.php';
         <?php endif; ?>
 
         <form method="POST" action="/cruds/alquileres/crear.php" autocomplete="off">
+
             <label>Cliente (nombre, correo o ID)</label>
             <input
                 type="text"
@@ -201,6 +205,7 @@ require_once __DIR__ . '/../../vistas/header.php';
                 autocomplete="off"
                 required
             >
+
             <small class="hint">
                 Escribe el nombre, correo o ID del cliente.
             </small>
@@ -249,31 +254,21 @@ require_once __DIR__ . '/../../vistas/header.php';
                 required
             >
 
-            <label>Método de pago</label>
-            <select name="metodo_pago" required>
-                <option value="efectivo" <?= $datos['metodo_pago'] === 'efectivo' ? 'selected' : '' ?>>
-                    Efectivo
-                </option>
-                <option value="tarjeta" <?= $datos['metodo_pago'] === 'tarjeta' ? 'selected' : '' ?>>
-                    Tarjeta
-                </option>
-                <option value="transferencia" <?= $datos['metodo_pago'] === 'transferencia' ? 'selected' : '' ?>>
-                    Transferencia
-                </option>
-            </select>
-
             <small class="hint">
-                Al registrar el alquiler, el sistema genera automáticamente
-                su factura y el registro de pago con el método seleccionado.
+                Al registrar el alquiler, FastAPI genera automáticamente
+                su factura. El pago queda pendiente y podrás registrarlo
+                posteriormente desde el módulo de pagos.
                 FastAPI vuelve a comprobar la disponibilidad para las fechas elegidas.
             </small>
 
             <div style="margin-top: 1.5rem; display:flex; gap:0.5rem;">
                 <button type="submit" class="btn">Guardar Alquiler</button>
+
                 <a href="/cruds/alquileres/listar.php" class="btn btn-sec">
                     Cancelar
                 </a>
             </div>
+
         </form>
     </div>
 </div>

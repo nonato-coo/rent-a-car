@@ -9,7 +9,6 @@ class ReservaCreate(BaseModel):
     vehiculo_id: int
     fecha_inicio: str
     fecha_fin: str
-    metodo_pago: str = "Tarjeta Simulada"
     seguro: bool = False
 
 

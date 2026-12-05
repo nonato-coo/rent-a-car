@@ -10,6 +10,7 @@ from repositories.vehiculo_repository import VehiculoRepository
 from services.reservas_service import ServicioReservas
 
 router = APIRouter(tags=["Operaciones"])
+
 vehiculo_repo = VehiculoRepository()
 reservas_service = ServicioReservas()
 
@@ -29,6 +30,7 @@ def cotizar_alquiler(req: CotizacionRequest) -> dict:
             req.fecha_inicio,
             req.fecha_fin
         )
+
     except ValueError as e:
         raise HTTPException(
             status_code=400,
@@ -47,7 +49,9 @@ def cotizar_alquiler(req: CotizacionRequest) -> dict:
         dias
     )
 
-    cotizacion["vehiculo"] = f"{vehiculo.marca} {vehiculo.modelo}"
+    cotizacion["vehiculo"] = (
+        f"{vehiculo.marca} {vehiculo.modelo}"
+    )
 
     return cotizacion
 
@@ -60,7 +64,6 @@ def crear_reserva(reserva: ReservaCreate) -> dict:
             reserva.vehiculo_id,
             reserva.fecha_inicio,
             reserva.fecha_fin,
-            reserva.metodo_pago,
             reserva.seguro
         )
 

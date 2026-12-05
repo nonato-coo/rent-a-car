@@ -1,8 +1,10 @@
 // js/paginas/reserva.js
+
 import { api } from "../api.js";
 import { sesion } from "../auth.js";
 import { CONFIG } from "../config.js";
 import { Vehiculo } from "../modelos/vehiculo.js";
+
 import {
   calcularDiasAlquiler,
   calcularResumenCostos,
@@ -18,11 +20,12 @@ const infoVehiculo = document.getElementById("info-vehiculo");
 const inputInicio = document.getElementById("fecha-inicio");
 const inputFin = document.getElementById("fecha-fin");
 const checkSeguro = document.getElementById("check-seguro");
-const selectPago = document.getElementById("metodo-pago");
+
 const desgloseCostos = document.getElementById("desglose-costos");
 const txtSubtotal = document.getElementById("txt-subtotal");
 const txtImpuesto = document.getElementById("txt-impuesto");
 const txtTotal = document.getElementById("txt-total");
+
 const formReserva = document.getElementById("form-reserva");
 const alertaReserva = document.getElementById("alerta-reserva");
 
@@ -74,6 +77,7 @@ function actualizarCalculadora() {
             ${detalle.descripcion}
             (${detalle.cantidad} ${detalle.cantidad === 1 ? "día" : "días"})
           </span>
+
           <span class="fw-semibold">
             ${CONFIG.SIMBOLO_MONEDA}${subtotal.toFixed(2)}
           </span>
@@ -107,7 +111,10 @@ async function cargarVehiculo() {
     infoVehiculo.innerHTML = `
       <div class="d-flex justify-content-between align-items-center">
         <div>
-          <h4 class="mb-1">${vehiculoActual.nombreCompleto}</h4>
+          <h4 class="mb-1">
+            ${vehiculoActual.nombreCompleto}
+          </h4>
+
           <span class="badge bg-secondary">
             ${vehiculoActual.categoria}
           </span>
@@ -143,12 +150,12 @@ formReserva.addEventListener("submit", async (e) => {
     vehiculo_id: vehiculoActual.id,
     fecha_inicio: inputInicio.value,
     fecha_fin: inputFin.value,
-    metodo_pago: selectPago.value,
     seguro: checkSeguro.checked,
   };
 
   try {
     const respuesta = await api.crearReserva(payload);
+
     const factura = respuesta.factura;
 
     sessionStorage.setItem("ultima_factura", JSON.stringify(factura));

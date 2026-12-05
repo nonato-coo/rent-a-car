@@ -59,7 +59,6 @@ def crear_alquiler(data: ReservaCreate):
             data.vehiculo_id,
             data.fecha_inicio,
             data.fecha_fin,
-            data.metodo_pago,
             data.seguro
         )
 
