@@ -44,13 +44,12 @@ $adminNombre = $_SESSION['usuario']['nombre']
 <body>
     <nav class="navbar">
         <div>
-            <a class="navbar-brand" href="/index.php">Rent a Car ·Inicio</a>
+            <a class="navbar-brand" href="/index.php">Rent a Car · Inicio</a>
             <a href="/cruds/usuarios/listar.php">Usuarios</a>
             <a href="/cruds/clientes/listar.php">Clientes</a>
             <a href="/cruds/vehiculos/listar.php">Vehículos</a>
             <a href="/cruds/alquileres/listar.php">Alquileres</a>
             <a href="/cruds/compras/listar.php">Compras</a>
-            <a href="/cruds/mantenimientos/listar.php">Mantenimientos</a>
             <a href="/cruds/pagos/listar.php">Pagos</a>
             <a href="/cruds/facturas/listar.php">Facturas</a>
         </div>

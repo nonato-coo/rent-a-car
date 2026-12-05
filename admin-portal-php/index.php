@@ -88,9 +88,9 @@ require_once __DIR__ . '/vistas/header.php';
         </div>
 
         <div class="card">
-            <h3>Mantenimiento</h3>
-            <p>Gestión de mantenimientos de vehículos.</p>
-            <a href="/cruds/mantenimientos/listar.php" class="btn">Abrir</a>
+            <h3>Compras</h3>
+            <p>Registro de compras e incremento de inventario.</p>
+            <a href="/cruds/compras/listar.php" class="btn">Administrar</a>
         </div>
 
     </div>

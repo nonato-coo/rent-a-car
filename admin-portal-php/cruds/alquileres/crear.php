@@ -25,68 +25,13 @@ $recursosAlquileres = new Recursos('/alquileres');
 
 $clientes = $extraerLista($recursosClientes->listar(), 'clientes');
 $vehiculos = $extraerLista($recursosVehiculos->listar(), 'vehiculos');
-$alquileres = $extraerLista($recursosAlquileres->listar(), 'alquileres');
-
-$archivoOrdenes = __DIR__ . '/../../data/mantenimientos.json';
-
-$ordenesMantenimiento = is_file($archivoOrdenes)
-    ? (json_decode((string) file_get_contents($archivoOrdenes), true) ?: [])
-    : [];
-
-// Calcular disponibilidad del inventario.
-$vehiculosConStockReal = $recursosVehiculos->transformar(
-    $vehiculos,
-    function (array $v) use ($alquileres, $ordenesMantenimiento): array {
-        $vid = (int) ($v['id'] ?? 0);
-        $stockTotal = (int) ($v['stock_total'] ?? 0);
-        $habilitado = !empty($v['habilitado']);
-
-        if (!$habilitado || $stockTotal <= 0) {
-            return $v + ['_stock_real' => 0];
-        }
-
-        $enAlquiler = array_reduce(
-            $alquileres,
-            static function (int $acc, array $a) use ($vid): int {
-                if ((int) ($a['vehiculo_id'] ?? 0) !== $vid) {
-                    return $acc;
-                }
-
-                $estado = strtolower(trim((string) ($a['estado'] ?? '')));
-
-                if (in_array($estado, ['reservado', 'activo'], true)) {
-                    return $acc + 1;
-                }
-
-                return $acc;
-            },
-            0
-        );
-
-        $enTaller = array_reduce(
-            $ordenesMantenimiento,
-            static function (int $acc, array $m) use ($vid): int {
-                if ((int) ($m['vehiculo_id'] ?? 0) !== $vid) {
-                    return $acc;
-                }
-
-                return $acc + max(1, (int) ($m['cantidad'] ?? 1));
-            },
-            0
-        );
-
-        $disponibles = max(0, $stockTotal - $enAlquiler - $enTaller);
-
-        return $v + ['_stock_real' => $disponibles];
-    }
-);
 
 $vehiculosDisponibles = array_values(
-    $recursosVehiculos->filtrar(
-        $vehiculosConStockReal,
-        fn(array $v): bool =>
+    array_filter(
+        $vehiculos,
+        static fn(array $v): bool =>
             !empty($v['habilitado']) &&
-            (int) ($v['_stock_real'] ?? 0) > 0
+            (int) ($v['disponibles'] ?? 0) > 0
     )
 );
 
@@ -116,9 +61,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $idCandidato = (int) $clienteBusqueda;
 
         $porId = array_values(
-            $recursosClientes->filtrar(
+            array_filter(
                 $clientes,
-                fn(array $c): bool => (int) ($c['id'] ?? 0) === $idCandidato
+                fn(array $c): bool =>
+                    (int) ($c['id'] ?? 0) === $idCandidato
             )
         );
 
@@ -131,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $needle = mb_strtolower($clienteBusqueda);
 
         $exactosEmail = array_values(
-            $recursosClientes->filtrar(
+            array_filter(
                 $clientes,
                 fn(array $c): bool =>
                     mb_strtolower(trim((string) ($c['email'] ?? ''))) === $needle
@@ -142,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $clienteResueltoId = (int) $exactosEmail[0]['id'];
         } else {
             $coincidencias = array_values(
-                $recursosClientes->filtrar(
+                array_filter(
                     $clientes,
                     fn(array $c): bool =>
                         str_contains(
@@ -166,29 +112,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Validar vehículo y disponibilidad.
+    // Validar vehículo.
     $vehiculoSeleccionado = null;
 
     if ($error === '') {
-        $encontrados = array_values(
-            $recursosVehiculos->filtrar(
-                $vehiculosConStockReal,
-                fn(array $v): bool => (int) ($v['id'] ?? 0) === $vehiculoId
-            )
-        );
-
-        $vehiculoSeleccionado = $encontrados[0] ?? null;
+        foreach ($vehiculosDisponibles as $v) {
+            if ((int) ($v['id'] ?? 0) === $vehiculoId) {
+                $vehiculoSeleccionado = $v;
+                break;
+            }
+        }
 
         if (!is_array($vehiculoSeleccionado)) {
-            $error = 'Debes seleccionar un vehículo válido.';
-        } elseif ((int) ($vehiculoSeleccionado['_stock_real'] ?? 0) <= 0) {
             $error = 'El vehículo seleccionado no tiene unidades disponibles.';
         }
     }
 
     // Validar fechas.
     if ($error === '') {
-        if ($fechaInicio === '' || $fechaFin === '' || $fechaFin <= $fechaInicio) {
+        if (
+            $fechaInicio === '' ||
+            $fechaFin === '' ||
+            $fechaFin <= $fechaInicio
+        ) {
             $error = 'La fecha de fin debe ser posterior a la fecha de inicio.';
         }
     }
@@ -266,7 +212,7 @@ require_once __DIR__ . '/../../vistas/header.php';
                 <?php foreach ($vehiculosDisponibles as $v): ?>
                     <?php
                     $vid = (int) ($v['id'] ?? 0);
-                    $disponibles = (int) ($v['_stock_real'] ?? 0);
+                    $disponibles = (int) ($v['disponibles'] ?? 0);
                     ?>
 
                     <option
@@ -319,6 +265,7 @@ require_once __DIR__ . '/../../vistas/header.php';
             <small class="hint">
                 Al registrar el alquiler, el sistema genera automáticamente
                 su factura y el registro de pago con el método seleccionado.
+                FastAPI vuelve a comprobar la disponibilidad para las fechas elegidas.
             </small>
 
             <div style="margin-top: 1.5rem; display:flex; gap:0.5rem;">

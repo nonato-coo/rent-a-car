@@ -6,18 +6,15 @@ DB_NOMBRE = "rentacar.db"
 
 
 def obtener_conexion():
-    """Retorna una conexión a la base de datos de SQLite con claves foráneas activadas."""
+    """Retorna una conexión a SQLite con claves foráneas activadas."""
     conexion = sqlite3.connect(DB_NOMBRE)
-
     conexion.execute("PRAGMA foreign_keys = ON")
-
     conexion.row_factory = sqlite3.Row
-
     return conexion
 
 
 def inicializar_base_de_datos():
-    """Crea todas las tablas de la base de datos si no existen."""
+    """Crea las tablas necesarias para el sistema Rent a Car."""
     conexion = obtener_conexion()
     cursor = conexion.cursor()
 
@@ -26,8 +23,8 @@ def inicializar_base_de_datos():
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         nombre TEXT NOT NULL,
         email TEXT UNIQUE NOT NULL,
-        password TEXT NOT NULL, 
-        rol TEXT NOT NULL -- puede ser 'admin' o 'usuario'
+        password TEXT NOT NULL,
+        rol TEXT NOT NULL
     )
     """)
 
@@ -51,7 +48,7 @@ def inicializar_base_de_datos():
         categoria TEXT NOT NULL,
         precio_por_dia REAL NOT NULL,
         stock_total INTEGER NOT NULL DEFAULT 0,
-        habilitado INTEGER NOT NULL DEFAULT 1 -- 1 = habilatado, 0 = no habilitado
+        habilitado INTEGER NOT NULL DEFAULT 1
     )
     """)
 
@@ -74,7 +71,7 @@ def inicializar_base_de_datos():
         vehiculo_id INTEGER,
         fecha_inicio TEXT NOT NULL,
         fecha_fin TEXT NOT NULL,
-        estado TEXT NOT NULL DEFAULT 'reservado', -- puede ser 'reservado', 'activo', 'devuelto' o 'cancelado'
+        estado TEXT NOT NULL DEFAULT 'reservado',
         FOREIGN KEY (cliente_id) REFERENCES clientes(id),
         FOREIGN KEY (vehiculo_id) REFERENCES vehiculos(id)
     )
@@ -117,23 +114,19 @@ def inicializar_base_de_datos():
     )
     """)
 
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS mantenimientos (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        vehiculo_id INTEGER,
-        descripcion TEXT NOT NULL,
-        fecha TEXT NOT NULL,
-        costo REAL,
-        FOREIGN KEY (vehiculo_id) REFERENCES vehiculos(id)
-    )
-    """)
+    columnas = [
+        fila["name"]
+        for fila in cursor.execute("PRAGMA table_info(vehiculos)").fetchall()
+    ]
 
-    columnas = [fila["name"] for fila in cursor.execute("PRAGMA table_info(vehiculos)").fetchall()]
     if "placa" not in columnas:
         cursor.execute("ALTER TABLE vehiculos ADD COLUMN placa TEXT")
         cursor.execute("UPDATE vehiculos SET placa = 'LOT-' || id WHERE placa IS NULL")
-        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_vehiculos_placa ON vehiculos(placa)")
+        cursor.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_vehiculos_placa ON vehiculos(placa)"
+        )
 
     conexion.commit()
     conexion.close()
+
     print("Base de datos inicializada correctamente.")
