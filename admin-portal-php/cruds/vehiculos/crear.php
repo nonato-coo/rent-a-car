@@ -65,11 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($datos['stock_total'] < 0) {
         $error = 'El stock no puede ser negativo.';
     } else {
-        $payload = $datos + [
-            'placa' => 'LOT-' . strtoupper(bin2hex(random_bytes(4))),
-        ];
-
-        $res = $servicio->crear($payload);
+        $res = $servicio->crear($datos);
 
         if ($res['ok']) {
             header('Location: /cruds/vehiculos/listar.php?msg=' .

@@ -7,7 +7,6 @@ from pydantic import BaseModel
 class VehiculoCreate(BaseModel):
     """Define los datos necesarios para registrar un nuevo vehículo."""
 
-    placa: Optional[str] = None
     marca: str
     modelo: str
     anio: int
@@ -20,7 +19,6 @@ class VehiculoCreate(BaseModel):
 class VehiculoUpdate(BaseModel):
     """Define los campos que pueden modificarse de un vehículo existente."""
 
-    placa: Optional[str] = None
     marca: Optional[str] = None
     modelo: Optional[str] = None
     anio: Optional[int] = None

@@ -52,7 +52,6 @@ def inicializar_base_de_datos():
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS vehiculos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        placa TEXT NOT NULL UNIQUE,
         marca TEXT NOT NULL,
         modelo TEXT NOT NULL,
         anio INTEGER NOT NULL,

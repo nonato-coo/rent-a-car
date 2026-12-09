@@ -94,11 +94,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'El costo unitario de compra debe ser mayor que cero.';
     } else {
         if ($esNuevoLote) {
+            // Guardamos los IDs existentes para identificar el nuevo lote
+            // si la respuesta de creación no incluye su ID.s
+            $vehiculosAntes = $recursosVehiculos->listar();
+
+            $idsAntes = [];
+
+            foreach ($vehiculosAntes as $item) {
+                $idExistente = (int) ($item['id'] ?? 0);
+
+                if ($idExistente > 0) {
+                    $idsAntes[$idExistente] = true;
+                }
+            }
+
             $nuevoVehiculoPayload = [
-                'placa' => 'LOT-' . strtoupper(bin2hex(random_bytes(4))),
                 'marca' => $datos['marca'],
                 'modelo' => $datos['modelo'],
-                'anio' => $anioNum > 1900 ? $anioNum : (int) date('Y'),
+                'anio' => $anioNum > 1900
+                    ? $anioNum
+                    : (int) date('Y'),
                 'categoria' => $datos['categoria'] !== ''
                     ? $datos['categoria']
                     : 'Sedán',
@@ -107,7 +122,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'habilitado' => 1,
             ];
 
-            $resVehiculo = $recursosVehiculos->crear($nuevoVehiculoPayload);
+            $resVehiculo = $recursosVehiculos->crear(
+                $nuevoVehiculoPayload
+            );
 
             if (!$resVehiculo['ok']) {
                 $error = extraerErrorApi(
@@ -124,12 +141,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ?? 0
                 );
 
+                // Respaldo: buscamos el ID nuevo desde la API.
                 if ($vehiculoId <= 0) {
-                    $listaAct = $recursosVehiculos->listar();
+                    $listaActual = $recursosVehiculos->listar();
 
-                    foreach (array_reverse($listaAct) as $item) {
-                        if (($item['placa'] ?? '') === $nuevoVehiculoPayload['placa']) {
-                            $vehiculoId = (int) ($item['id'] ?? 0);
+                    foreach (array_reverse($listaActual) as $item) {
+                        $idActual = (int) ($item['id'] ?? 0);
+
+                        if (
+                            $idActual > 0
+                            && !isset($idsAntes[$idActual])
+                            && ($item['marca'] ?? '') === $datos['marca']
+                            && ($item['modelo'] ?? '') === $datos['modelo']
+                        ) {
+                            $vehiculoId = $idActual;
                             break;
                         }
                     }
@@ -139,7 +164,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error = 'La API creó el vehículo, pero no se pudo obtener su ID.';
                 }
             }
-        }
+}
 
         if ($error === '') {
             $payload = [

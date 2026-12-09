@@ -1,17 +1,15 @@
-"""Define la clase 'VehiculoRepository'."""
+"""Define la clase VehiculoRepository."""
 
 from core.database import obtener_conexion
 from domain.vehiculo import Vehiculo
 
 
 class VehiculoRepository:
-    """Gestiona las operaciones de acceso a datos de los vehículos."""
+    """Gestiona el acceso a datos de los vehículos."""
 
     def _mapear(self, row) -> Vehiculo:
-        """Convierte una fila de la base de datos en un objeto Vehiculo."""
         return Vehiculo(
             id_vehiculo=row["id"],
-            placa=row["placa"],
             marca=row["marca"],
             modelo=row["modelo"],
             anio=row["anio"],
@@ -22,18 +20,16 @@ class VehiculoRepository:
         )
 
     def crear(self, vehiculo: Vehiculo) -> int:
-        """Registra un nuevo vehículo y retorna su identificador."""
         conexion = obtener_conexion()
 
         try:
             cursor = conexion.execute("""
                 INSERT INTO vehiculos (
-                    placa, marca, modelo, anio, categoria,
+                    marca, modelo, anio, categoria,
                     precio_por_dia, stock_total, habilitado
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
             """, (
-                vehiculo.placa,
                 vehiculo.marca,
                 vehiculo.modelo,
                 vehiculo.anio,
@@ -50,7 +46,6 @@ class VehiculoRepository:
             conexion.close()
 
     def listar_todos(self) -> list[Vehiculo]:
-        """Obtiene todos los vehículos registrados."""
         conexion = obtener_conexion()
 
         try:
@@ -64,8 +59,8 @@ class VehiculoRepository:
             conexion.close()
 
     def obtener_por_id(self, vehiculo_id: int, conexion=None) -> Vehiculo | None:
-        """Busca un vehículo por su identificador."""
         propia = conexion is None
+
         if propia:
             conexion = obtener_conexion()
 
@@ -81,34 +76,16 @@ class VehiculoRepository:
             if propia:
                 conexion.close()
 
-    def buscar_por_placa(self, placa: str) -> Vehiculo | None:
-        """Busca un vehículo por su placa."""
-        conexion = obtener_conexion()
-
-        try:
-            fila = conexion.execute(
-                "SELECT * FROM vehiculos WHERE placa = ?",
-                (placa,)
-            ).fetchone()
-
-            return self._mapear(fila) if fila else None
-
-        finally:
-            conexion.close()
-
     def actualizar(self, vehiculo: Vehiculo) -> None:
-        """Actualiza los datos de un vehículo existente."""
         conexion = obtener_conexion()
 
         try:
             conexion.execute("""
                 UPDATE vehiculos
-                SET placa = ?, marca = ?, modelo = ?, anio = ?,
-                    categoria = ?, precio_por_dia = ?,
-                    stock_total = ?, habilitado = ?
+                SET marca = ?, modelo = ?, anio = ?, categoria = ?,
+                    precio_por_dia = ?, stock_total = ?, habilitado = ?
                 WHERE id = ?
             """, (
-                vehiculo.placa,
                 vehiculo.marca,
                 vehiculo.modelo,
                 vehiculo.anio,
@@ -124,10 +101,14 @@ class VehiculoRepository:
         finally:
             conexion.close()
 
-    def actualizar_stock(self, vehiculo_id: int, nuevo_stock: int,
-                         conexion=None) -> None:
-        """Actualiza el inventario usando una conexión compartida si se proporciona."""
+    def actualizar_stock(
+        self,
+        vehiculo_id: int,
+        nuevo_stock: int,
+        conexion=None
+    ) -> None:
         propia = conexion is None
+
         if propia:
             conexion = obtener_conexion()
 
@@ -148,7 +129,6 @@ class VehiculoRepository:
                 conexion.close()
 
     def eliminar(self, vehiculo_id: int) -> None:
-        """Elimina un vehículo por su identificador."""
         conexion = obtener_conexion()
 
         try:

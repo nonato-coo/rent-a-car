@@ -8,13 +8,11 @@ from schemas.alquiler import (
     EstadoAlquilerUpdate
 )
 from core.excepciones import NoEncontradoError
-from repositories.alquiler_repository import AlquilerRepository
 from services.reservas_service import ServicioReservas
 
 
 router = APIRouter(tags=["Alquileres"])
 
-alquiler_repo = AlquilerRepository()
 reservas_service = ServicioReservas()
 
 
@@ -28,26 +26,16 @@ def _error_http(e: ValueError) -> HTTPException:
 @router.get("/alquileres")
 @router.get("/alquileres/", include_in_schema=False)
 def listar_alquileres():
-    alquileres = sorted(
-        alquiler_repo.listar_todos(),
-        key=lambda a: a.id,
-        reverse=True
-    )
-
-    return [a.to_dict() for a in alquileres]
+    return reservas_service.listar_alquileres()
 
 
 @router.get("/alquileres/{alquiler_id}")
 def obtener_alquiler(alquiler_id: int):
-    alquiler = alquiler_repo.obtener_por_id(alquiler_id)
+    try:
+        return reservas_service.obtener_alquiler(alquiler_id)
 
-    if not alquiler:
-        raise HTTPException(
-            status_code=404,
-            detail="Alquiler no encontrado"
-        )
-
-    return alquiler.to_dict()
+    except ValueError as e:
+        raise _error_http(e) from e
 
 
 @router.post("/alquileres")

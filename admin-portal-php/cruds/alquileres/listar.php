@@ -41,16 +41,6 @@ $alquileres = $extraerLista($servicioAlquileres->listar(), 'alquileres');
 $clientes   = $extraerLista($servicioClientes->listar(), 'clientes');
 $vehiculos  = $extraerLista($servicioVehiculos->listar(), 'vehiculos');
 
-$archivoOrdenes = __DIR__ . '/../../data/mantenimientos.json';
-$ordenesMantenimiento = is_file($archivoOrdenes)
-    ? (json_decode((string) file_get_contents($archivoOrdenes), true) ?: [])
-    : [];
-
-$archivoPlacas = __DIR__ . '/../../data/placas_vehiculos.json';
-$mapaPlacas = is_file($archivoPlacas)
-    ? (json_decode((string) file_get_contents($archivoPlacas), true) ?: [])
-    : [];
-
 $mapaClientes = array_reduce(
     $clientes,
     function (array $acc, array $c): array {
@@ -75,74 +65,73 @@ $mapaVehiculos = array_reduce(
     []
 );
 
-$placasBloqueadasTaller = [];
-foreach ($ordenesMantenimiento as $m) {
-    $vidM = (int) ($m['vehiculo_id'] ?? 0);
-    if ($vidM <= 0) {
-        continue;
-    }
-    $placasBloqueadasTaller[$vidM] ??= [];
-    if (!empty($m['placas']) && is_array($m['placas'])) {
-        foreach ($m['placas'] as $plM) {
-            $plM = strtoupper(trim((string) $plM));
-            if ($plM !== '') {
-                $placasBloqueadasTaller[$vidM][] = $plM;
+$filas = array_map(
+    function (array $a) use ($mapaClientes, $mapaVehiculos): array {
+        $cid = (int) ($a['cliente_id'] ?? 0);
+        $vid = (int) ($a['vehiculo_id'] ?? 0);
+
+        $cantidad = max(1, (int) ($a['cantidad'] ?? 1));
+
+        $estado = strtolower(
+            trim((string) ($a['estado'] ?? 'reservado'))
+        );
+
+        $vInfo = $mapaVehiculos[$vid] ?? null;
+
+        $nombreVehiculo = $vInfo
+            ? trim(
+                ($vInfo['marca'] ?? '') . ' ' .
+                ($vInfo['modelo'] ?? '') . ' (' .
+                ($vInfo['anio'] ?? '') . ')'
+            )
+            : ($a['vehiculo_nombre'] ?? ('Vehículo #' . $vid));
+
+        // La placa ficticia viene directamente de FastAPI.
+        $placa = trim((string) ($a['placa'] ?? ''));
+
+        $placasAsignadas = $placa !== ''
+            ? [$placa]
+            : [];
+
+        $total = (float) ($a['total'] ?? 0);
+
+        if ($total <= 0 && $vInfo) {
+            $precioDia = (float) ($vInfo['precio_por_dia'] ?? 0);
+
+            try {
+                $d1 = new DateTimeImmutable(
+                    substr((string) ($a['fecha_inicio'] ?? ''), 0, 10)
+                );
+
+                $d2 = new DateTimeImmutable(
+                    substr((string) ($a['fecha_fin'] ?? ''), 0, 10)
+                );
+
+                $dias = max(1, (int) $d1->diff($d2)->days);
+
+                $total = round(
+                    $dias * $precioDia * $cantidad,
+                    2
+                );
+
+            } catch (Throwable $e) {
+                $total = 0.0;
             }
         }
-    }
-}
 
-$poolPlacasPorLote = [];
-foreach ($mapaVehiculos as $vid => $v) {
-    $placasLote = is_array($mapaPlacas[(string) $vid] ?? null) ? array_values($mapaPlacas[(string) $vid]) : [];
-    if (empty($placasLote) && !empty($v['placa']) && !str_starts_with((string) $v['placa'], 'LOT-')) {
-        $placasLote = [strtoupper(trim((string) $v['placa']))];
-    }
-    $enTaller = array_unique($placasBloqueadasTaller[$vid] ?? []);
-    $poolPlacasPorLote[$vid] = array_values(array_filter(
-        $placasLote,
-        static fn(string $p): bool => !in_array($p, $enTaller, true)
-    ));
-}
+        return $a + [
+            '_cliente' => $a['cliente_nombre']
+                ?? ($mapaClientes[$cid] ?? 'Cliente #' . $cid),
 
-$filas = array_map(function (array $a) use ($mapaClientes, $mapaVehiculos, &$poolPlacasPorLote): array {
-    $cid      = (int) ($a['cliente_id'] ?? 0);
-    $vid      = (int) ($a['vehiculo_id'] ?? 0);
-    $cantidad = max(1, (int) ($a['cantidad'] ?? 1));
-    $estado   = strtolower(trim((string) ($a['estado'] ?? 'reservado')));
-    $vInfo    = $mapaVehiculos[$vid] ?? null;
-
-    $nombreVehiculo = $vInfo
-        ? trim(($vInfo['marca'] ?? '') . ' ' . ($vInfo['modelo'] ?? '') . ' (' . ($vInfo['anio'] ?? '') . ')')
-        : ($a['vehiculo_nombre'] ?? ('Vehículo #' . $vid));
-
-    $placasAsignadas = [];
-    if (in_array($estado, ['reservado', 'activo'], true) && !empty($poolPlacasPorLote[$vid])) {
-        $placasAsignadas = array_splice($poolPlacasPorLote[$vid], 0, $cantidad);
-    }
-
-    $total = (float) ($a['total'] ?? 0);
-    if ($total <= 0 && $vInfo) {
-        $precioDia = (float) ($vInfo['precio_por_dia'] ?? 0);
-        try {
-            $d1   = new DateTimeImmutable(substr((string) ($a['fecha_inicio'] ?? ''), 0, 10));
-            $d2   = new DateTimeImmutable(substr((string) ($a['fecha_fin'] ?? ''), 0, 10));
-            $dias = max(1, (int) $d1->diff($d2)->days);
-            $total = round($dias * $precioDia * $cantidad, 2);
-        } catch (Throwable $e) {
-            $total = 0.0;
-        }
-    }
-
-    return $a + [
-        '_cliente'  => $a['cliente_nombre'] ?? ($mapaClientes[$cid] ?? 'Cliente #' . $cid),
-        '_vehiculo' => $nombreVehiculo,
-        '_placas'   => $placasAsignadas,
-        '_cantidad' => $cantidad,
-        '_estado'   => $estado,
-        '_total'    => $total,
-    ];
-}, $alquileres);
+            '_vehiculo' => $nombreVehiculo,
+            '_placas' => $placasAsignadas,
+            '_cantidad' => $cantidad,
+            '_estado' => $estado,
+            '_total' => $total,
+        ];
+    },
+    $alquileres
+);
 
 $busqueda     = trim((string) ($_GET['q'] ?? ''));
 $filtroEstado = trim((string) ($_GET['estado'] ?? ''));

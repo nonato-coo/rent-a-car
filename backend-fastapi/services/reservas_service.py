@@ -152,12 +152,109 @@ class ServicioReservas:
             raise
 
         return {
-            "alquiler": principal.to_dict(),
+            "alquiler": self.obtener_alquiler(principal.id),
             "alquileres_ids": [a.id for a in alquileres_creados],
             "cantidad": cantidad,
             "factura": factura.to_dict()
         }
 
+    def _calcular_placas_virtuales(self) -> dict[int, str | None]:
+        """
+        Asigna identificadores ficticios a las unidades de cada lote.
+
+        Cada registro de alquiler representa una unidad individual.
+        Las asignaciones se calculan a partir de las fechas y del stock.
+        """
+        vehiculos = {
+            vehiculo.id: vehiculo
+            for vehiculo in self.vehiculo_repo.listar_todos()
+        }
+
+        alquileres = self.alquiler_repo.listar_todos()
+        placas = {}
+
+        for vehiculo_id, vehiculo in vehiculos.items():
+            unidades_libres_hasta = [
+                None
+                for _ in range(max(0, vehiculo.stock_total))
+            ]
+
+            alquileres_lote = [
+                alquiler
+                for alquiler in alquileres
+                if alquiler.vehiculo_id == vehiculo_id
+                and alquiler.estado != "cancelado"
+            ]
+
+            alquileres_lote.sort(
+                key=lambda a: (
+                    a.fecha_inicio,
+                    a.fecha_fin,
+                    a.id
+                )
+            )
+
+            for alquiler in alquileres_lote:
+                indice_unidad = next(
+                    (
+                        indice
+                        for indice, fecha_fin_anterior
+                        in enumerate(unidades_libres_hasta)
+                        if fecha_fin_anterior is None
+                        or fecha_fin_anterior <= alquiler.fecha_inicio
+                    ),
+                    None
+                )
+
+                if indice_unidad is None:
+                    # Respaldo para alquileres históricos que excedan
+                    # el stock actualmente registrado.
+                    placas[alquiler.id] = (
+                        f"UNI-{vehiculo_id:03d}-R{alquiler.id:04d}"
+                    )
+                    continue
+
+                unidades_libres_hasta[indice_unidad] = alquiler.fecha_fin
+
+                placas[alquiler.id] = (
+                    f"UNI-{vehiculo_id:03d}-{indice_unidad + 1:02d}"
+                )
+
+        for alquiler in alquileres:
+            if alquiler.estado == "cancelado":
+                placas[alquiler.id] = None
+
+        return placas
+
+    def listar_alquileres(self) -> list[dict]:
+        """Lista los alquileres con sus identificadores de unidad."""
+        placas = self._calcular_placas_virtuales()
+
+        alquileres = sorted(
+            self.alquiler_repo.listar_todos(),
+            key=lambda a: a.id,
+            reverse=True
+        )
+
+        resultado = []
+
+        for alquiler in alquileres:
+            datos = alquiler.to_dict()
+            datos["placa"] = placas.get(alquiler.id)
+            datos["cantidad"] = 1
+
+            resultado.append(datos)
+
+        return resultado
+
+    def obtener_alquiler(self, alquiler_id: int) -> dict:
+        """Obtiene un alquiler con su identificador ficticio."""
+        for alquiler in self.listar_alquileres():
+            if alquiler["id"] == alquiler_id:
+                return alquiler
+
+        raise NoEncontradoError("Alquiler no encontrado.")
+    
     def cambiar_estado(self, alquiler_id: int, nuevo_estado: str) -> dict:
         """Cambia el estado respetando las transiciones permitidas."""
 
@@ -319,7 +416,7 @@ class ServicioReservas:
         if cambios_facturacion:
             self.pago_service.recalcular_estado(alquiler_id)
 
-        return editado.to_dict()
+        return self.obtener_alquiler(alquiler_id)
 
     def eliminar_alquiler(self, alquiler_id: int) -> None:
         """Elimina un alquiler junto con sus facturas y pagos."""
