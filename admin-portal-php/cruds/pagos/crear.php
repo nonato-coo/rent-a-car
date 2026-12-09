@@ -9,7 +9,7 @@ require_once __DIR__ . '/../../src/Helpers.php';
 Auth::requerirLogin();
 
 /**
- * Normaliza las respuestas de la API a una lista de registros.
+ * Normaliza las respuestas de la API a una lista.
  */
 $normalizarLista = static function ($raw, array $claves = []): array {
     if (!is_array($raw) || empty($raw)) {
@@ -129,61 +129,23 @@ foreach ($vehiculos as $vehiculo) {
 }
 
 /**
- * IMPORTANTE:
- * El total autorizado para cobrar se obtiene de facturas.total.
+ * Obtener el total de las facturas por alquiler.
  *
- * No se calcula a partir del precio diario del vehículo,
- * porque ese cálculo omite seguro e impuestos.
+ * Se utiliza facturas.total porque ya incluye subtotal,
+ * seguro e impuestos.
  */
 $facturasPorAlquiler = [];
 
 foreach ($facturas as $factura) {
     $alquilerId = (int) ($factura['alquiler_id'] ?? 0);
-
-    if ($alquilerId <= 0) {
-        continue;
-    }
-
-    $subtotal = $limpiarNumero($factura['subtotal'] ?? 0);
-    $impuesto = $limpiarNumero($factura['impuesto'] ?? 0);
     $total = $limpiarNumero($factura['total'] ?? 0);
 
-    if ($total <= 0) {
+    if ($alquilerId <= 0 || $total <= 0) {
         continue;
     }
 
-    // Identificar el importe del seguro mediante sus detalles.
-    $seguro = 0.0;
-
-    foreach (($factura['detalles'] ?? []) as $detalle) {
-        $descripcion = strtolower(
-            trim((string) ($detalle['descripcion'] ?? ''))
-        );
-
-        if (str_contains($descripcion, 'seguro')) {
-            $seguro += $limpiarNumero(
-                $detalle['subtotal']
-                ?? (
-                    $limpiarNumero($detalle['cantidad'] ?? 0)
-                    * $limpiarNumero($detalle['precio_unitario'] ?? 0)
-                )
-            );
-        }
-    }
-
-    if (!isset($facturasPorAlquiler[$alquilerId])) {
-        $facturasPorAlquiler[$alquilerId] = [
-            'subtotal' => 0.0,
-            'seguro' => 0.0,
-            'impuesto' => 0.0,
-            'total' => 0.0,
-        ];
-    }
-
-    $facturasPorAlquiler[$alquilerId]['subtotal'] += $subtotal;
-    $facturasPorAlquiler[$alquilerId]['seguro'] += $seguro;
-    $facturasPorAlquiler[$alquilerId]['impuesto'] += $impuesto;
-    $facturasPorAlquiler[$alquilerId]['total'] += $total;
+    $facturasPorAlquiler[$alquilerId] =
+        ($facturasPorAlquiler[$alquilerId] ?? 0.0) + $total;
 }
 
 /**
@@ -248,17 +210,13 @@ foreach ($alquileres as $alquiler) {
         continue;
     }
 
-    /*
-     * No mostrar alquileres sin factura.
-     * El backend también exige una factura válida para registrar pagos.
-     */
+    // No mostrar alquileres sin factura válida.
     if (!isset($facturasPorAlquiler[$alquilerId])) {
         continue;
     }
 
-    $factura = $facturasPorAlquiler[$alquilerId];
+    $total = round($facturasPorAlquiler[$alquilerId], 2);
 
-    $total = round($factura['total'], 2);
     $yaPagado = round(
         $pagadoPorAlquiler[$alquilerId] ?? 0.0,
         2
@@ -306,9 +264,6 @@ foreach ($alquileres as $alquiler) {
 
     $alquileresPendientes[$alquilerId] = [
         'id' => $alquilerId,
-        'subtotal' => round($factura['subtotal'], 2),
-        'seguro' => round($factura['seguro'], 2),
-        'impuesto' => round($factura['impuesto'], 2),
         'total' => $total,
         'pagado' => $yaPagado,
         'pendiente' => $pendiente,
@@ -393,10 +348,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $respuesta = $servicioPagos->crear($payload);
 
         if (!empty($respuesta['ok'])) {
-            /*
-             * FastAPI actualiza automáticamente el estado
-             * de la factura al registrar el pago.
-             */
             header(
                 'Location: /cruds/pagos/listar.php?msg='
                 . urlencode('Pago registrado correctamente.')
@@ -412,20 +363,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 . ').'
         );
     }
-}
-
-/**
- * Desglose inicial del alquiler seleccionado.
- */
-$desgloseSeleccionado = null;
-
-if (
-    $datos['alquiler_id'] !== ''
-    && isset($alquileresPendientes[(int) $datos['alquiler_id']])
-) {
-    $desgloseSeleccionado = $alquileresPendientes[
-        (int) $datos['alquiler_id']
-    ];
 }
 
 $tituloPagina = 'Nuevo Pago — Rent a Car';
@@ -461,11 +398,6 @@ require_once __DIR__ . '/../../vistas/header.php';
                     <option
                         value="<?= e($id) ?>"
                         data-pendiente="<?= e(number_format($alquiler['pendiente'], 2, '.', '')) ?>"
-                        data-subtotal="<?= e(number_format($alquiler['subtotal'], 2, '.', '')) ?>"
-                        data-seguro="<?= e(number_format($alquiler['seguro'], 2, '.', '')) ?>"
-                        data-impuesto="<?= e(number_format($alquiler['impuesto'], 2, '.', '')) ?>"
-                        data-total="<?= e(number_format($alquiler['total'], 2, '.', '')) ?>"
-                        data-pagado="<?= e(number_format($alquiler['pagado'], 2, '.', '')) ?>"
                         <?= (int) $datos['alquiler_id'] === $id ? 'selected' : '' ?>
                     >
                         <?= e($alquiler['etiqueta']) ?>
@@ -478,64 +410,6 @@ require_once __DIR__ . '/../../vistas/header.php';
                     No hay alquileres con saldo pendiente y factura válida.
                 </small>
             <?php endif; ?>
-
-            <!-- Desglose de la factura -->
-            <div
-                id="desgloseFactura"
-                style="
-                    margin-top: 1rem;
-                    padding: 1rem;
-                    border: 1px solid #ddd;
-                    border-radius: 8px;
-                    <?= $desgloseSeleccionado ? '' : 'display:none;' ?>
-                "
-            >
-                <h3 style="margin-top:0;">Resumen de factura</h3>
-
-                <div style="display:flex;justify-content:space-between;margin-bottom:.5rem;">
-                    <span>Subtotal (incluye seguro)</span>
-                    <strong id="resumenSubtotal">
-                        $<?= number_format($desgloseSeleccionado['subtotal'] ?? 0, 2) ?>
-                    </strong>
-                </div>
-
-                <div style="display:flex;justify-content:space-between;margin-bottom:.5rem;">
-                    <span>Seguro incluido</span>
-                    <strong id="resumenSeguro">
-                        $<?= number_format($desgloseSeleccionado['seguro'] ?? 0, 2) ?>
-                    </strong>
-                </div>
-
-                <div style="display:flex;justify-content:space-between;margin-bottom:.5rem;">
-                    <span>Impuesto (13 %)</span>
-                    <strong id="resumenImpuesto">
-                        $<?= number_format($desgloseSeleccionado['impuesto'] ?? 0, 2) ?>
-                    </strong>
-                </div>
-
-                <hr>
-
-                <div style="display:flex;justify-content:space-between;margin-bottom:.5rem;">
-                    <strong>Total de factura</strong>
-                    <strong id="resumenTotal">
-                        $<?= number_format($desgloseSeleccionado['total'] ?? 0, 2) ?>
-                    </strong>
-                </div>
-
-                <div style="display:flex;justify-content:space-between;margin-bottom:.5rem;">
-                    <span>Pagos realizados</span>
-                    <strong id="resumenPagado">
-                        $<?= number_format($desgloseSeleccionado['pagado'] ?? 0, 2) ?>
-                    </strong>
-                </div>
-
-                <div style="display:flex;justify-content:space-between;font-size:1.05rem;">
-                    <strong>Saldo pendiente</strong>
-                    <strong id="resumenPendiente">
-                        $<?= number_format($desgloseSeleccionado['pendiente'] ?? 0, 2) ?>
-                    </strong>
-                </div>
-            </div>
 
             <label>Monto a pagar ($)</label>
 
@@ -586,19 +460,12 @@ require_once __DIR__ . '/../../vistas/header.php';
 </div>
 
 <script>
-function formatoMoneda(valor) {
-    return '$' + Number(valor || 0).toFixed(2);
-}
-
 function actualizarMonto() {
     const select = document.getElementById('selectAlquiler');
     const opcion = select.options[select.selectedIndex];
-
-    const desglose = document.getElementById('desgloseFactura');
     const inputMonto = document.getElementById('inputMonto');
 
     if (!opcion || !opcion.value) {
-        desglose.style.display = 'none';
         inputMonto.value = '';
         return;
     }
@@ -606,35 +473,7 @@ function actualizarMonto() {
     const pendiente = Number(opcion.dataset.pendiente || 0);
 
     inputMonto.value = pendiente.toFixed(2);
-
-    document.getElementById('resumenSubtotal').textContent =
-        formatoMoneda(opcion.dataset.subtotal);
-
-    document.getElementById('resumenSeguro').textContent =
-        formatoMoneda(opcion.dataset.seguro);
-
-    document.getElementById('resumenImpuesto').textContent =
-        formatoMoneda(opcion.dataset.impuesto);
-
-    document.getElementById('resumenTotal').textContent =
-        formatoMoneda(opcion.dataset.total);
-
-    document.getElementById('resumenPagado').textContent =
-        formatoMoneda(opcion.dataset.pagado);
-
-    document.getElementById('resumenPendiente').textContent =
-        formatoMoneda(pendiente);
-
-    desglose.style.display = 'block';
 }
-
-window.addEventListener('DOMContentLoaded', function () {
-    const select = document.getElementById('selectAlquiler');
-
-    if (select && select.value) {
-        actualizarMonto();
-    }
-});
 </script>
 
 <?php require_once __DIR__ . '/../../vistas/footer.php'; ?>
