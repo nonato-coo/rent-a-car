@@ -1,1 +1,0 @@
-ROLES = ["cliente", "admin"]

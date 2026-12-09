@@ -132,17 +132,6 @@ def inicializar_base_de_datos():
     )
     """)
 
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS mantenimientos (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        vehiculo_id INTEGER,
-        descripcion TEXT NOT NULL,
-        fecha TEXT NOT NULL,
-        costo REAL,
-        FOREIGN KEY (vehiculo_id) REFERENCES vehiculos(id)
-    )
-    """)
-
     _asegurar_columnas(cursor, "vehiculos", {"placa": "TEXT"})
     cursor.execute("UPDATE vehiculos SET placa = 'LOT-' || id WHERE placa IS NULL")
     cursor.execute(
